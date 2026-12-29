@@ -3,6 +3,7 @@
  */
 
 import { getDrillCategories } from '../content/drills.js';
+import { DOC_CATEGORIES, getDocsByCategory } from '../i18n/commandDocs.js';
 import { t } from '../i18n/i18n.js';
 import { formatKeyLabel } from './grammarHud.js';
 import { hankoStampSvg, senseiSvg, starSvg } from './pixelArt.js';
@@ -117,9 +118,53 @@ export function renderVictoryModal(root, {
 }
 
 export function renderCheatSheetModal(root, { lang = 'es', onClose }) {
+  let activeCat = 'all';
+  let query = '';
+
+  const renderCards = () => {
+    const q = query.trim().toLowerCase();
+    const docs = getDocsByCategory(activeCat, lang).filter((doc) => {
+      if (!q) return true;
+      const hay = `${doc.display} ${doc.title} ${doc.summary} ${doc.contrast || ''} ${doc.example || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (docs.length === 0) {
+      return `<p class="cheat-empty">${escapeHtml(t(lang, 'cheatEmpty'))}</p>`;
+    }
+
+    return docs
+      .map(
+        (doc) => `
+          <article class="doc-card">
+            <div class="doc-card-head">
+              <kbd class="doc-key">${escapeHtml(doc.display)}</kbd>
+              <h3 class="doc-title">${escapeHtml(doc.title)}</h3>
+            </div>
+            <p class="doc-summary">${escapeHtml(doc.summary)}</p>
+            ${doc.contrast ? `<p class="doc-contrast">${escapeHtml(doc.contrast)}</p>` : ''}
+            ${
+              doc.example
+                ? `<p class="doc-example"><span>${escapeHtml(t(lang, 'guideExampleLabel'))}</span> <code>${escapeHtml(doc.example)}</code></p>`
+                : ''
+            }
+          </article>
+        `
+      )
+      .join('');
+  };
+
+  const tabsHtml = [
+    `<button class="cheat-tab is-active" data-cat="all" type="button">${escapeHtml(t(lang, 'cheatAllTab'))}</button>`,
+    ...DOC_CATEGORIES.map(
+      (cat) =>
+        `<button class="cheat-tab" data-cat="${cat.id}" type="button">${escapeHtml(lang === 'en' ? cat.labelEn : cat.labelEs)}</button>`
+    ),
+  ].join('');
+
   root.innerHTML = `
     <div class="modal-backdrop" role="dialog" aria-modal="true">
-      <div class="modal-card wide-card">
+      <div class="modal-card wide-card cheat-modal-card">
         <div class="modal-header-bar">
           <h2>${escapeHtml(t(lang, 'cheatTitle'))}</h2>
           <button class="arcade-btn mini" id="btn-close-modal" type="button">ESC</button>
@@ -132,55 +177,39 @@ export function renderCheatSheetModal(root, { lang = 'es', onClose }) {
           <span class="f-part aizome">${escapeHtml(t(lang, 'cheatFormulaTarget'))}</span>
         </div>
 
-        <div class="cheat-grid">
-          <div class="cheat-section">
-            <h3>${escapeHtml(t(lang, 'cheatMoveTitle'))}</h3>
-            <ul>
-              <li><kbd>h j k l</kbd> ${escapeHtml(t(lang, 'cheatMove1'))}</li>
-              <li><kbd>0 ^ $</kbd> ${escapeHtml(t(lang, 'cheatMove2'))}</li>
-              <li><kbd>w b e</kbd> ${escapeHtml(t(lang, 'cheatMove3'))}</li>
-              <li><kbd>W B E</kbd> ${escapeHtml(t(lang, 'cheatMove4'))}</li>
-              <li><kbd>gg G 5G</kbd> ${escapeHtml(t(lang, 'cheatMove5'))}</li>
-              <li><kbd>{ } %</kbd> ${escapeHtml(t(lang, 'cheatMove6'))}</li>
-            </ul>
-          </div>
-          <div class="cheat-section">
-            <h3>${escapeHtml(t(lang, 'cheatSearchTitle'))}</h3>
-            <ul>
-              <li><kbd>f c / t c</kbd> ${escapeHtml(t(lang, 'cheatSearch1'))}</li>
-              <li><kbd>F c / T c</kbd> ${escapeHtml(t(lang, 'cheatSearch2'))}</li>
-              <li><kbd>; ,</kbd> ${escapeHtml(t(lang, 'cheatSearch3'))}</li>
-              <li><kbd>/text</kbd> ${escapeHtml(t(lang, 'cheatSearch4'))}</li>
-              <li><kbd>?text</kbd> ${escapeHtml(t(lang, 'cheatSearch5'))}</li>
-              <li><kbd>n N * #</kbd> ${escapeHtml(t(lang, 'cheatSearch6'))}</li>
-            </ul>
-          </div>
-          <div class="cheat-section">
-            <h3>${escapeHtml(t(lang, 'cheatEditTitle'))}</h3>
-            <ul>
-              <li><kbd>i a I A</kbd> ${escapeHtml(t(lang, 'cheatEdit1'))}</li>
-              <li><kbd>o O</kbd> ${escapeHtml(t(lang, 'cheatEdit2'))}</li>
-              <li><kbd>x X r</kbd> ${escapeHtml(t(lang, 'cheatEdit3'))}</li>
-              <li><kbd>J ~</kbd> ${escapeHtml(t(lang, 'cheatEdit4'))}</li>
-              <li><kbd>u Ctrl+r</kbd> ${escapeHtml(t(lang, 'cheatEdit5'))}</li>
-              <li><kbd>.</kbd> ${escapeHtml(t(lang, 'cheatEdit6'))}</li>
-            </ul>
-          </div>
-          <div class="cheat-section">
-            <h3>${escapeHtml(t(lang, 'cheatOpTitle'))}</h3>
-            <ul>
-              <li><kbd>d c y</kbd> ${escapeHtml(t(lang, 'cheatOp1'))}</li>
-              <li><kbd>dd yy p P</kbd> ${escapeHtml(t(lang, 'cheatOp2'))}</li>
-              <li><kbd>D C &gt; &lt;</kbd> ${escapeHtml(t(lang, 'cheatOp3'))}</li>
-              <li><kbd>iw aw</kbd> ${escapeHtml(t(lang, 'cheatOp4'))}</li>
-              <li><kbd>i" i( i[ i{</kbd> ${escapeHtml(t(lang, 'cheatOp5'))}</li>
-              <li><kbd>it at</kbd> ${escapeHtml(t(lang, 'cheatOp6'))}</li>
-            </ul>
-          </div>
+        <div class="cheat-toolbar">
+          <div class="cheat-tabs" role="tablist">${tabsHtml}</div>
+          <input
+            type="search"
+            id="cheat-search-input"
+            class="cheat-search-input"
+            placeholder="${escapeHtml(t(lang, 'cheatSearchPlaceholder'))}"
+            autocomplete="off"
+          />
         </div>
+
+        <p class="cheat-hint-note">${escapeHtml(t(lang, 'cheatHintNote'))}</p>
+
+        <div class="cheat-docs-grid" id="cheat-docs-grid">${renderCards()}</div>
       </div>
     </div>
   `;
+
+  const gridEl = root.querySelector('#cheat-docs-grid');
+  const searchEl = root.querySelector('#cheat-search-input');
+
+  root.querySelectorAll('.cheat-tab[data-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeCat = btn.dataset.cat;
+      root.querySelectorAll('.cheat-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+      gridEl.innerHTML = renderCards();
+    });
+  });
+
+  searchEl?.addEventListener('input', (e) => {
+    query = e.target.value || '';
+    gridEl.innerHTML = renderCards();
+  });
 
   root.querySelector('#btn-close-modal')?.addEventListener('click', onClose);
   root.querySelector('.modal-backdrop')?.addEventListener('click', (e) => {

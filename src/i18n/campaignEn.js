@@ -59,7 +59,7 @@ export const LEVELS_EN = {
   // WORLD 2: YELLOW BELT
   'w2-1-wb': {
     title: 'Word jumps: w and b',
-    brief: 'Move forward to the start of each word with w and back with b.',
+    brief: 'Move to the start of each word with w and back with b. Lowercase (w, b, e = word) stops at spaces AND any punctuation (=, ", (, /, etc.).',
     hints: [
       'w jumps to the start of the next word.',
       'b moves back to the start of the previous word.',
@@ -74,7 +74,7 @@ export const LEVELS_EN = {
   },
   'w2-3-big-words': {
     title: 'BIG WORDS: W B E',
-    brief: 'In URLs and paths with slashes/dots, W, B, and E ignore punctuation and only stop at whitespace.',
+    brief: 'Uppercase (W, B, E = WORD) only stops at spaces, tabs, or newlines — it ignores all punctuation (dots, slashes, hyphens), unlike lowercase w, b, e.',
     hints: [
       'Use uppercase W to cross https://dojo.local/api/v2 in one jump.',
       'B and E work the same way backward and to the end.',
@@ -112,7 +112,7 @@ export const LEVELS_EN = {
   // WORLD 3: ORANGE BELT
   'w3-1-f': {
     title: 'Laser sight: f<char>',
-    brief: 'Jump directly ONTO a character on the same line with f<char>.',
+    brief: 'f<char> jumps right and lands ON the first matching <char> on the same line (unlike t<char>, which stops one column before it).',
     hints: [
       'f( lands on the opening parenthesis.',
       'Then f, lands on the comma and f) on the closing parenthesis.',
@@ -121,7 +121,7 @@ export const LEVELS_EN = {
   },
   'w3-2-t': {
     title: 'Right before: t<char>',
-    brief: 't<char> stops one column BEFORE the target character. Super handy with delete/change.',
+    brief: 't<char> jumps right on the same line and stops ONE column BEFORE <char> (ideal with operators like ct= or dt;).',
     hints: [
       't: stops right before the colon.',
       't" stops right before the next quote.',
@@ -130,7 +130,7 @@ export const LEVELS_EN = {
   },
   'w3-3-FT': {
     title: 'Reverse fire: F and T',
-    brief: 'F and T work just like f and t, searching backward to the left.',
+    brief: 'Uppercase F and T search LEFT: F lands ON <char>; T stops one column to its right (just before reaching it).',
     hints: [
       'F/ jumps back onto the previous slash.',
       'T: jumps back to right after the colon.',
@@ -265,7 +265,7 @@ export const LEVELS_EN = {
   // WORLD 6: PURPLE BELT
   'w6-1-diw-ciw': {
     title: 'Inner word: diw and ciw',
-    brief: 'Without moving to the start of each word, change "antiguo" to "nuevo" with ciw and delete "tmp" with diw.',
+    brief: 'In Text Objects, i (inner) targets only the inside and a (around) includes surrounding delimiters/space. Change "antiguo" with ciw and delete "tmp" with diw from any letter inside the word.',
     hints: [
       'diw = delete inner word (works from any letter inside the word).',
       'ciw = change inner word.',

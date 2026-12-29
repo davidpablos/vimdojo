@@ -6,6 +6,7 @@ import { analyzeKeystroke, evaluateAttempt } from '../src/engine/coach.js';
 import { parseGrammar } from '../src/engine/grammar.js';
 import { applySequence, createState } from '../src/engine/vimEngine.js';
 import { LEVELS_EN, WORLDS_EN } from '../src/i18n/campaignEn.js';
+import { COMMAND_DOCS, getCommandDocForKey, getLevelGuideEntries } from '../src/i18n/commandDocs.js';
 import { localizeLevel, localizeWorld } from '../src/i18n/i18n.js';
 
 test('i18n: los 7 mundos tienen traducción completa al inglés', () => {
@@ -57,5 +58,26 @@ test('i18n: grammar, coach y drills responden en inglés y español', () => {
     const dEn = generateDrill(cat.id, rng, 'en');
     assert.ok(dEn.title && dEn.brief && dEn.optimalSolution.explanation);
     assert.equal(dEn.par, dEn.optimalSolution.keys.length);
+  }
+});
+
+test('i18n: todas las teclas enseñadas en los 38 niveles tienen documentación ES y EN', () => {
+  assert.ok(COMMAND_DOCS.length >= 25);
+  for (const doc of COMMAND_DOCS) {
+    assert.ok(doc.es?.title && doc.es?.summary && doc.es?.example, `Doc ES incompleto: ${doc.id}`);
+    assert.ok(doc.en?.title && doc.en?.summary && doc.en?.example, `Doc EN incompleto: ${doc.id}`);
+  }
+
+  for (const lvl of LEVELS) {
+    const guideEs = getLevelGuideEntries(lvl, 'es');
+    const guideEn = getLevelGuideEntries(lvl, 'en');
+    assert.ok(guideEs.length > 0, `Sin guía ES para ${lvl.id}`);
+    assert.ok(guideEn.length > 0, `Sin guía EN para ${lvl.id}`);
+    for (const k of lvl.teaches || []) {
+      const docEs = getCommandDocForKey(k, lvl.id, 'es');
+      const docEn = getCommandDocForKey(k, lvl.id, 'en');
+      assert.ok(docEs?.summary, `Falta doc ES para tecla "${k}" en ${lvl.id}`);
+      assert.ok(docEn?.summary, `Falta doc EN para tecla "${k}" en ${lvl.id}`);
+    }
   }
 });

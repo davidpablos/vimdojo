@@ -260,7 +260,7 @@ export const LEVELS = [
     language: 'js',
     filename: 'saludo.js',
     teaches: ['w', 'b'],
-    brief: 'Avanza al inicio de cada palabra con w y retrocede con b.',
+    brief: 'Avanza al inicio de cada palabra con w y retrocede con b. Las minúsculas (w, b, e) se detienen en espacios y en cualquier signo de puntuación (=, ", (, /, etc.).',
     hints: [
       'w salta al principio de la siguiente palabra.',
       'b retrocede al principio de la palabra anterior.',
@@ -323,7 +323,7 @@ export const LEVELS = [
     language: 'bash',
     filename: 'deploy.sh',
     teaches: ['W', 'B', 'E'],
-    brief: 'En rutas y URLs con barras/puntos, W, B y E ignoran la puntuación y solo se detienen en espacios.',
+    brief: 'Las mayúsculas (W, B, E = WORD) solo se detienen en espacios, tabulaciones o saltos de línea: ignoran la puntuación (puntos, barras, guiones), a diferencia de w, b, e.',
     hints: [
       'Usa W (mayúscula) para cruzar https://api.dojo.local/v2 de un salto.',
       'B y E hacen lo mismo hacia atrás y hacia el final.',
@@ -474,7 +474,7 @@ export const LEVELS = [
     language: 'js',
     filename: 'evento.js',
     teaches: ['f'],
-    brief: 'Salta directamente SOBRE un carácter en la misma línea con f<char>.',
+    brief: 'f<char> salta hacia la derecha y cae ENCIMA del primer carácter <char> en la misma línea (t<char> se detiene una columna antes).',
     hints: [
       'f( aterriza en el primer paréntesis de apertura.',
       'Luego f, aterriza en la coma y f) en el cierre.',
@@ -506,7 +506,7 @@ export const LEVELS = [
     language: 'json',
     filename: 'paquete.json',
     teaches: ['t'],
-    brief: 't<char> te deja una posición ANTES del carácter objetivo. Muy útil para borrar hasta él.',
+    brief: 't<char> salta hacia la derecha en la misma línea y se detiene UNA posición ANTES de <char> (muy útil con operadores como ct= o dt;).',
     hints: [
       't: para antes de los dos puntos.',
       't" para antes de la siguiente comilla.',
@@ -538,7 +538,7 @@ export const LEVELS = [
     language: 'js',
     filename: 'ruta.js',
     teaches: ['F', 'T'],
-    brief: 'F y T funcionan igual que f y t pero buscando hacia la izquierda.',
+    brief: 'Mayúsculas F y T buscan hacia la IZQUIERDA: F cae encima de <char>; T se detiene una columna antes de llegar a <char> (a su derecha).',
     hints: [
       'F/ retrocede hasta la barra anterior.',
       'T: retrocede hasta justo después de los dos puntos.',
@@ -1026,7 +1026,7 @@ export const LEVELS = [
     language: 'js',
     filename: 'refactor.js',
     teaches: ['c', 'i', 'w', 'd'],
-    brief: 'Sin moverte al principio de cada palabra, cambia "antiguo" por "nuevo" con ciw y borra "tmp" con diw.',
+    brief: 'En Text Objects, i (inner) afecta solo el interior y a (around) incluye espacio/delimitadores. Cambia "antiguo" por "nuevo" con ciw y borra "tmp" con diw (estés en la letra que estés).',
     hints: [
       'diw = delete inner word (funciona en cualquier letra de la palabra).',
       'ciw = change inner word.',

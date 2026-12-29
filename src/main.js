@@ -10,6 +10,7 @@ import { analyzeKeystroke, evaluateAttempt } from './engine/coach.js';
 import { checkGoal, LEVELS, WORLDS } from './content/campaign.js';
 import { generateDrill, getDrillCategories, pickSmartCategory } from './content/drills.js';
 import { detectDefaultLang, localizeLevel, t } from './i18n/i18n.js';
+import { getCommandDocForKey, getLevelGuideEntries } from './i18n/commandDocs.js';
 import {
   addCustomLevels,
   computeBeltRank,
@@ -72,6 +73,8 @@ const app = {
   flashTimer: null,
   expandedWorlds: new Set(['white']),
   hintVisible: false,
+  guideVisible: false,
+  focusedDocId: null,
   activeModal: null, // null | 'victory' | 'cheatsheet' | 'stats'
   lastVictoryResult: null,
   mobileDrawerOpen: false,
@@ -123,6 +126,8 @@ function loadLevel(level) {
   app.warnings = [];
   app.activeCoachWarning = null;
   app.hintVisible = false;
+  app.guideVisible = false;
+  app.focusedDocId = null;
   app.activeModal = null;
   app.lastVictoryResult = null;
   dom.modalRoot.innerHTML = '';
@@ -307,13 +312,50 @@ function renderMobileBanner() {
 function renderMissionCard() {
   const lang = getLang();
   const lvl = getDisplayLevel();
+  const guideEntries = getLevelGuideEntries(lvl, lang);
+
   const teachesHtml = (lvl.teaches || [])
-    .map((k) => `<kbd class="keycap mini">${escapeHtml(formatKeyLabel(k))}</kbd>`)
+    .map((k) => {
+      const doc = getCommandDocForKey(k, lvl.id, lang);
+      const isActive = app.guideVisible && doc && app.focusedDocId === doc.id;
+      const tip = doc ? `${doc.title}: ${doc.summary}` : k;
+      return `<button class="keycap mini teach-keycap ${isActive ? 'is-selected' : ''}" type="button" data-doc-key="${escapeHtml(k)}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">${escapeHtml(formatKeyLabel(k))}</button>`;
+    })
     .join('');
 
   const hintsHtml =
     app.hintVisible && lvl.hints?.length
       ? `<div class="mission-hints">${lvl.hints.map((h) => `<p>• ${escapeHtml(h)}</p>`).join('')}</div>`
+      : '';
+
+  const guideHtml =
+    app.guideVisible && guideEntries.length
+      ? `
+        <div class="mission-guide" role="region" aria-label="${escapeHtml(t(lang, 'guideHeading'))}">
+          <div class="guide-heading">${escapeHtml(t(lang, 'guideHeading'))}</div>
+          <div class="guide-cards">
+            ${guideEntries
+              .map(
+                (entry) => `
+                  <article class="guide-card ${app.focusedDocId === entry.id ? 'is-focused' : ''}">
+                    <div class="guide-card-head">
+                      <kbd class="guide-key">${escapeHtml(entry.display)}</kbd>
+                      <span class="guide-title">${escapeHtml(entry.title)}</span>
+                    </div>
+                    <p class="guide-summary">${escapeHtml(entry.summary)}</p>
+                    ${entry.contrast ? `<p class="guide-contrast">${escapeHtml(entry.contrast)}</p>` : ''}
+                    ${
+                      entry.example
+                        ? `<p class="guide-example"><span>${escapeHtml(t(lang, 'guideExampleLabel'))}</span> <code>${escapeHtml(entry.example)}</code></p>`
+                        : ''
+                    }
+                  </article>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
       : '';
 
   const goalTag =
@@ -331,20 +373,53 @@ function renderMissionCard() {
       </div>
       <p class="mission-brief">${escapeHtml(lvl.brief)}</p>
       ${hintsHtml}
+      ${guideHtml}
     </div>
     <div class="mission-side">
       <div class="teaches-group">${teachesHtml}</div>
-      ${
-        lvl.hints?.length
-          ? `<button class="arcade-btn mini secondary" id="btn-toggle-hint" type="button">${escapeHtml(app.hintVisible ? t(lang, 'hideHint') : t(lang, 'showHint'))}</button>`
-          : ''
-      }
+      <div class="mission-actions">
+        ${
+          guideEntries.length
+            ? `<button class="arcade-btn mini ${app.guideVisible ? 'primary' : 'secondary'}" id="btn-toggle-guide" type="button" aria-expanded="${app.guideVisible ? 'true' : 'false'}">${escapeHtml(app.guideVisible ? t(lang, 'hideGuide') : t(lang, 'showGuide'))}</button>`
+            : ''
+        }
+        ${
+          lvl.hints?.length
+            ? `<button class="arcade-btn mini secondary" id="btn-toggle-hint" type="button" aria-expanded="${app.hintVisible ? 'true' : 'false'}">${escapeHtml(app.hintVisible ? t(lang, 'hideHint') : t(lang, 'showHint'))}</button>`
+            : ''
+        }
+      </div>
     </div>
   `;
 
-  dom.missionCard.querySelector('#btn-toggle-hint')?.addEventListener('click', () => {
+  dom.missionCard.querySelector('#btn-toggle-hint')?.addEventListener('click', (e) => {
+    e.currentTarget.blur();
     app.hintVisible = !app.hintVisible;
     renderMissionCard();
+  });
+
+  dom.missionCard.querySelector('#btn-toggle-guide')?.addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    app.guideVisible = !app.guideVisible;
+    if (!app.guideVisible) app.focusedDocId = null;
+    renderMissionCard();
+  });
+
+  dom.missionCard.querySelectorAll('.teach-keycap[data-doc-key]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.docKey;
+      const doc = getCommandDocForKey(key, lvl.id, lang);
+      btn.blur();
+      if (!doc) return;
+      if (app.guideVisible && app.focusedDocId === doc.id) {
+        app.guideVisible = false;
+        app.focusedDocId = null;
+      } else {
+        app.guideVisible = true;
+        app.focusedDocId = doc.id;
+      }
+      renderMissionCard();
+    });
   });
 }
 
