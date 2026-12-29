@@ -56,6 +56,10 @@ export const UI_STRINGS = {
 
     statusSeals: 'SELLOS {done}/{total}',
     statusEscPill: '¡TEXTO LISTO! PULSA Esc',
+    editorHeaderLabel: 'ZONA DE JUEGO',
+    editorHintSeals: 'Lleva el cursor al sello rojo parpadeante',
+    editorHintEdit: 'Edita este código para igualar el objetivo',
+    editorHintFree: 'Escribe libremente · Esc vuelve a NORMAL',
     goalHeaderTitle: 'OBJETIVO FINAL',
     goalHeaderSub: 'Iguala cada línea en modo NORMAL',
     goalHeaderAlert: '¡EXACTO! Pulsa <kbd class="keycap mini">Esc</kbd> para completar',
@@ -192,6 +196,10 @@ export const UI_STRINGS = {
 
     statusSeals: 'SEALS {done}/{total}',
     statusEscPill: 'TEXT READY! PRESS Esc',
+    editorHeaderLabel: 'PLAYABLE EDITOR',
+    editorHintSeals: 'Move cursor to the blinking red seal',
+    editorHintEdit: 'Edit this code to match the goal',
+    editorHintFree: 'Type freely · Esc returns to NORMAL',
     goalHeaderTitle: 'TARGET GOAL',
     goalHeaderSub: 'Match every line in NORMAL mode',
     goalHeaderAlert: 'EXACT MATCH! Press <kbd class="keycap mini">Esc</kbd> to finish',

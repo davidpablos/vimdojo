@@ -208,10 +208,27 @@ export function renderEditor(container, {
       ? `<span class="status-meta">${escapeHtml(t(lang, 'statusSeals', { done: Math.min(checkpointIndex, targets.length), total: targets.length }))}</span>`
       : `<span class="status-meta">${escapeHtml(level?.filename || 'sandbox.vim')}</span>`;
 
+  const modeKey = state.mode.toLowerCase();
+  const actionHint =
+    level?.goal?.type === 'checkpoints'
+      ? t(lang, 'editorHintSeals')
+      : level?.goal?.type === 'text'
+      ? t(lang, 'editorHintEdit')
+      : t(lang, 'editorHintFree');
+  const filename = level?.filename || 'sandbox.vim';
+
   container.innerHTML = `
-    <div class="editor-viewport mode-border-${state.mode.toLowerCase()}">
+    <div class="editor-viewport mode-border-${modeKey}">
+      <div class="editor-titlebar">
+        <div class="editor-title-left">
+          <span class="editor-led mode-led-${modeKey}" aria-hidden="true"></span>
+          <span class="editor-play-tag">▶ ${escapeHtml(t(lang, 'editorHeaderLabel'))}</span>
+          <span class="editor-filename">${escapeHtml(filename)}</span>
+        </div>
+        <span class="editor-action-hint">${escapeHtml(actionHint)}</span>
+      </div>
       <div class="editor-code" role="textbox" aria-label="Editor VimDojo">${html}</div>
-      <div class="editor-statusline mode-bg-${state.mode.toLowerCase()}">
+      <div class="editor-statusline mode-bg-${modeKey}">
         <span class="status-mode">${escapeHtml(modeLabel)}</span>
         <span class="status-file">${targetHint}</span>
         <span class="status-center">${statusExtra}</span>
