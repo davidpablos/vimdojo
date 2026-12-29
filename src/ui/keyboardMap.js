@@ -70,12 +70,16 @@ function extractTaughtChars(teaches = []) {
 }
 
 export function renderKeyboardMap(container, {
+  lang = 'es',
+  mode = 'NORMAL',
+  pending = '',
   teaches = [],
   visible = true,
   lastKey = '',
   shiftActive = false,
   onPressKey = null,
   onToggleShift = null,
+  onCloseKeyboard = null,
 }) {
   if (!visible) {
     container.innerHTML = '';
@@ -116,12 +120,29 @@ export function renderKeyboardMap(container, {
     return `<button type="button" class="kb-key keycap ${widthCls} ${isTaught ? 'is-taught' : ''} ${isPressed ? 'is-pressed' : ''}" data-key="${escapeAttr(b.key)}" data-send-key="${escapeAttr(b.key)}" aria-label="${escapeAttr(b.label)}">${b.label}</button>`;
   }).join('');
 
+  const collapseLabel = lang === 'en' ? 'Hide Vim keyboard' : 'Plegar teclado Vim';
+  const pendingHtml = pending
+    ? `<span class="kb-pending-badge">${escapeAttr(pending)}</span>`
+    : '';
+  const modeClass = `kb-mode-${String(mode).toLowerCase()}`;
+
   container.innerHTML = `
     <div class="kb-chassis">
+      <div class="kb-mobile-bar">
+        <div class="kb-mobile-status">
+          <span class="kb-mode-pill ${modeClass}">${escapeAttr(String(mode).replace('_', ' '))}</span>
+          ${pendingHtml}
+        </div>
+        <button type="button" class="kb-collapse-btn" id="btn-kb-collapse" aria-label="${collapseLabel}">▾</button>
+      </div>
       ${rowHtml}
       <div class="kb-row kb-row-bottom">${bottomHtml}</div>
     </div>
   `;
+
+  container.querySelector('#btn-kb-collapse')?.addEventListener('click', () => {
+    if (onCloseKeyboard) onCloseKeyboard();
+  });
 
   container.querySelectorAll('.kb-key[data-shift-toggle]').forEach((btn) => {
     btn.addEventListener('click', () => {

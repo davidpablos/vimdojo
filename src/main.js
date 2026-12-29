@@ -409,6 +409,9 @@ function renderAll() {
   });
 
   renderKeyboardMap(dom.keyboardContainer, {
+    lang,
+    mode: app.vimState.mode,
+    pending: app.vimState.pending,
     teaches: app.currentLevel.teaches || [],
     visible: app.progress.settings.showKeyboard,
     lastKey: app.lastKeyFlash,
@@ -424,7 +427,15 @@ function renderAll() {
       }
       processVimKey(sendKey);
     },
+    onCloseKeyboard: () => {
+      app.progress.settings.showKeyboard = false;
+      saveProgress(app.progress);
+      renderAll();
+    },
   });
+
+  const mainStage = document.querySelector('.main-stage');
+  mainStage?.classList.toggle('has-mobile-kb', Boolean(app.progress.settings.showKeyboard));
 }
 
 function closeModal() {
@@ -610,6 +621,30 @@ function handleGlobalKeyDown(e) {
 
   processVimKey(key);
 }
+
+let pulseTimer = null;
+function pulseMobileKeyboard() {
+  const chassis = dom.keyboardContainer.querySelector('.kb-chassis');
+  if (!chassis) return;
+  chassis.classList.remove('is-focused-pulse');
+  void chassis.offsetWidth;
+  chassis.classList.add('is-focused-pulse');
+  clearTimeout(pulseTimer);
+  pulseTimer = setTimeout(() => {
+    chassis.classList.remove('is-focused-pulse');
+  }, 260);
+}
+
+dom.editorContainer?.addEventListener('click', () => {
+  if (window.innerWidth > 640 || app.activeModal) return;
+  if (!app.progress.settings.showKeyboard) {
+    app.progress.settings.showKeyboard = true;
+    saveProgress(app.progress);
+    renderAll();
+    dom.editorContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  pulseMobileKeyboard();
+});
 
 dom.sidebarBackdrop?.addEventListener('click', () => setMobileDrawer(false));
 window.addEventListener('keydown', handleGlobalKeyDown);
