@@ -1,8 +1,9 @@
 /**
- * Modales: Victoria con sello Hanko, Chuleta rápida, y Estadísticas/Niveles JSON.
+ * Modales bilingües (ES/EN): Victoria con sello Hanko, Chuleta rápida y Estadísticas/JSON.
  */
 
-import { DRILL_CATEGORIES } from '../content/drills.js';
+import { getDrillCategories } from '../content/drills.js';
+import { t } from '../i18n/i18n.js';
 import { formatKeyLabel } from './grammarHud.js';
 import { hankoStampSvg, senseiSvg, starSvg } from './pixelArt.js';
 
@@ -14,6 +15,7 @@ function escapeHtml(str) {
 }
 
 export function renderVictoryModal(root, {
+  lang = 'es',
   level,
   result,
   isDrill,
@@ -25,23 +27,23 @@ export function renderVictoryModal(root, {
 }) {
   const starsHtml = [1, 2, 3].map((n) => starSvg(n <= result.stars, 28)).join('');
   const stamp = result.isPar
-    ? hankoStampSvg('par', 'PAR!')
+    ? hankoStampSvg('par', t(lang, 'stampPar'))
     : result.stars === 2
-    ? hankoStampSvg('bien', 'BIEN')
-    : hankoStampSvg('ok', 'OK');
+    ? hankoStampSvg('bien', t(lang, 'stampGood'))
+    : hankoStampSvg('ok', t(lang, 'stampOk'));
 
   const deltaText =
     result.delta < 0
-      ? `${Math.abs(result.delta)} bajo par`
+      ? t(lang, 'deltaUnder', { n: Math.abs(result.delta) })
       : result.delta === 0
-      ? '¡Exactamente al par!'
-      : `+${result.delta} sobre par`;
+      ? t(lang, 'deltaExact')
+      : t(lang, 'deltaOver', { n: result.delta });
 
   const warningsHtml =
     result.uniqueWarnings.length > 0
       ? `
         <div class="modal-warnings">
-          <h4>Consejos del Sensei</h4>
+          <h4>${escapeHtml(t(lang, 'senseiTipsHeading'))}</h4>
           ${result.uniqueWarnings
             .map((w) => `<p><strong>${escapeHtml(w.title)}:</strong> ${escapeHtml(w.tip)}</p>`)
             .join('')}
@@ -58,7 +60,7 @@ export function renderVictoryModal(root, {
         <div class="victory-top">
           <div class="victory-sensei">${senseiSvg('victory')}</div>
           <div>
-            <p class="modal-kicker">${isDrill ? 'DRILL COMPLETADO' : 'RETO SUPERADO'}</p>
+            <p class="modal-kicker">${escapeHtml(isDrill ? t(lang, 'victoryDrill') : t(lang, 'victoryStage'))}</p>
             <h2 class="modal-title">${escapeHtml(level.title)}</h2>
             <div class="victory-stars">${starsHtml}</div>
           </div>
@@ -66,15 +68,15 @@ export function renderVictoryModal(root, {
 
         <div class="victory-stats">
           <div class="stat-box">
-            <span class="stat-lbl">TUS TECLAS</span>
+            <span class="stat-lbl">${escapeHtml(t(lang, 'statYourKeys'))}</span>
             <span class="stat-val ${result.isPar ? 'text-jade' : ''}">${result.keystrokes}</span>
           </div>
           <div class="stat-box">
-            <span class="stat-lbl">PAR OBJETIVO</span>
+            <span class="stat-lbl">${escapeHtml(t(lang, 'statParTarget'))}</span>
             <span class="stat-val text-gold">${result.par}</span>
           </div>
           <div class="stat-box">
-            <span class="stat-lbl">RANGO</span>
+            <span class="stat-lbl">${escapeHtml(t(lang, 'statRank'))}</span>
             <span class="stat-val small">${escapeHtml(result.rankLabel)}</span>
             <span class="stat-sub">${escapeHtml(deltaText)}</span>
           </div>
@@ -82,11 +84,11 @@ export function renderVictoryModal(root, {
 
         <div class="solution-compare">
           <div class="compare-row">
-            <span class="compare-lbl">Tu secuencia:</span>
+            <span class="compare-lbl">${escapeHtml(t(lang, 'yourSeq'))}</span>
             <code class="compare-code">${escapeHtml(userSeq || '—')}</code>
           </div>
           <div class="compare-row optimal">
-            <span class="compare-lbl">Óptima (${result.par}):</span>
+            <span class="compare-lbl">${escapeHtml(t(lang, 'optimalSeq', { par: result.par }))}</span>
             <code class="compare-code">${escapeHtml(level.optimalSolution?.display || '—')}</code>
           </div>
           <p class="compare-note">${escapeHtml(level.optimalSolution?.explanation || '')}</p>
@@ -95,11 +97,11 @@ export function renderVictoryModal(root, {
         ${warningsHtml}
 
         <div class="modal-actions">
-          <button class="arcade-btn secondary" id="btn-modal-retry" type="button">Reintentar (r)</button>
+          <button class="arcade-btn secondary" id="btn-modal-retry" type="button">${escapeHtml(t(lang, 'btnRetry'))}</button>
           ${
             hasNext || isDrill
-              ? `<button class="arcade-btn primary" id="btn-modal-next" type="button">${isDrill ? 'Otro Drill (Enter)' : 'Siguiente nivel (Enter)'}</button>`
-              : `<button class="arcade-btn primary" id="btn-modal-close" type="button">Cerrar</button>`
+              ? `<button class="arcade-btn primary" id="btn-modal-next" type="button">${escapeHtml(isDrill ? t(lang, 'btnNextDrill') : t(lang, 'btnNextLevel'))}</button>`
+              : `<button class="arcade-btn primary" id="btn-modal-close" type="button">${escapeHtml(t(lang, 'btnClose'))}</button>`
           }
         </div>
       </div>
@@ -114,65 +116,65 @@ export function renderVictoryModal(root, {
   });
 }
 
-export function renderCheatSheetModal(root, { onClose }) {
+export function renderCheatSheetModal(root, { lang = 'es', onClose }) {
   root.innerHTML = `
     <div class="modal-backdrop" role="dialog" aria-modal="true">
       <div class="modal-card wide-card">
         <div class="modal-header-bar">
-          <h2>Chuleta de Gramática Vim</h2>
+          <h2>${escapeHtml(t(lang, 'cheatTitle'))}</h2>
           <button class="arcade-btn mini" id="btn-close-modal" type="button">ESC</button>
         </div>
 
         <div class="formula-banner">
-          <span class="f-part gold">[CONTEO]</span> +
-          <span class="f-part torii">[OPERADOR]</span> +
-          <span class="f-part ume">[i / a]</span> +
-          <span class="f-part aizome">[MOVIMIENTO / OBJETO]</span>
+          <span class="f-part gold">${escapeHtml(t(lang, 'cheatFormulaCount'))}</span> +
+          <span class="f-part torii">${escapeHtml(t(lang, 'cheatFormulaOp'))}</span> +
+          <span class="f-part ume">${escapeHtml(t(lang, 'cheatFormulaMod'))}</span> +
+          <span class="f-part aizome">${escapeHtml(t(lang, 'cheatFormulaTarget'))}</span>
         </div>
 
         <div class="cheat-grid">
           <div class="cheat-section">
-            <h3>Movimiento</h3>
+            <h3>${escapeHtml(t(lang, 'cheatMoveTitle'))}</h3>
             <ul>
-              <li><kbd>h j k l</kbd> izq, abajo, arriba, der</li>
-              <li><kbd>0 ^ $</kbd> col 0, inicio real, fin</li>
-              <li><kbd>w b e</kbd> palabras (inicio / atrás / fin)</li>
-              <li><kbd>W B E</kbd> palabras grandes (espacios)</li>
-              <li><kbd>gg G 5G</kbd> inicio, fin, línea N</li>
-              <li><kbd>{ } %</kbd> párrafos y llave pareja</li>
+              <li><kbd>h j k l</kbd> ${escapeHtml(t(lang, 'cheatMove1'))}</li>
+              <li><kbd>0 ^ $</kbd> ${escapeHtml(t(lang, 'cheatMove2'))}</li>
+              <li><kbd>w b e</kbd> ${escapeHtml(t(lang, 'cheatMove3'))}</li>
+              <li><kbd>W B E</kbd> ${escapeHtml(t(lang, 'cheatMove4'))}</li>
+              <li><kbd>gg G 5G</kbd> ${escapeHtml(t(lang, 'cheatMove5'))}</li>
+              <li><kbd>{ } %</kbd> ${escapeHtml(t(lang, 'cheatMove6'))}</li>
             </ul>
           </div>
           <div class="cheat-section">
-            <h3>Francotirador &amp; Búsqueda</h3>
+            <h3>${escapeHtml(t(lang, 'cheatSearchTitle'))}</h3>
             <ul>
-              <li><kbd>f c / t c</kbd> ir sobre / antes de c</li>
-              <li><kbd>F c / T c</kbd> igual hacia atrás</li>
-              <li><kbd>; ,</kbd> repetir / invertir f,t,F,T</li>
-              <li><kbd>/texto</kbd> buscar adelante</li>
-              <li><kbd>?texto</kbd> buscar atrás</li>
-              <li><kbd>n N * #</kbd> sig., ant., palabra actual</li>
+              <li><kbd>f c / t c</kbd> ${escapeHtml(t(lang, 'cheatSearch1'))}</li>
+              <li><kbd>F c / T c</kbd> ${escapeHtml(t(lang, 'cheatSearch2'))}</li>
+              <li><kbd>; ,</kbd> ${escapeHtml(t(lang, 'cheatSearch3'))}</li>
+              <li><kbd>/text</kbd> ${escapeHtml(t(lang, 'cheatSearch4'))}</li>
+              <li><kbd>?text</kbd> ${escapeHtml(t(lang, 'cheatSearch5'))}</li>
+              <li><kbd>n N * #</kbd> ${escapeHtml(t(lang, 'cheatSearch6'))}</li>
             </ul>
           </div>
           <div class="cheat-section">
-            <h3>Modos &amp; Edición</h3>
+            <h3>${escapeHtml(t(lang, 'cheatEditTitle'))}</h3>
             <ul>
-              <li><kbd>i a I A</kbd> insertar (antes/después/extremos)</li>
-              <li><kbd>o O</kbd> nueva línea abajo / arriba</li>
-              <li><kbd>x X r</kbd> borrar char / reemplazar char</li>
-              <li><kbd>J ~</kbd> unir líneas / cambiar mayús.</li>
-              <li><kbd>u Ctrl+r</kbd> deshacer / rehacer</li>
-              <li><kbd>.</kbd> repetir último cambio</li>
+              <li><kbd>i a I A</kbd> ${escapeHtml(t(lang, 'cheatEdit1'))}</li>
+              <li><kbd>o O</kbd> ${escapeHtml(t(lang, 'cheatEdit2'))}</li>
+              <li><kbd>x X r</kbd> ${escapeHtml(t(lang, 'cheatEdit3'))}</li>
+              <li><kbd>J ~</kbd> ${escapeHtml(t(lang, 'cheatEdit4'))}</li>
+              <li><kbd>u Ctrl+r</kbd> ${escapeHtml(t(lang, 'cheatEdit5'))}</li>
+              <li><kbd>.</kbd> ${escapeHtml(t(lang, 'cheatEdit6'))}</li>
             </ul>
           </div>
           <div class="cheat-section">
-            <h3>Operadores &amp; Text Objects</h3>
+            <h3>${escapeHtml(t(lang, 'cheatOpTitle'))}</h3>
             <ul>
-              <li><kbd>d c y</kbd> borrar / cambiar / copiar</li>
-              <li><kbd>dd yy p P</kbd> línea entera y pegar</li>
-              <li><kbd>D C &gt; &lt;</kbd> hasta fin / indentar</li>
-              <li><kbd>iw aw</kbd> dentro / alrededor palabra</li>
-              <li><kbd>i" i( i[ i{</kbd> comillas y delimitadores</li>
-              <li><kbd>it at</kbd> dentro / alrededor tag HTML</li>
+              <li><kbd>d c y</kbd> ${escapeHtml(t(lang, 'cheatOp1'))}</li>
+              <li><kbd>dd yy p P</kbd> ${escapeHtml(t(lang, 'cheatOp2'))}</li>
+              <li><kbd>D C &gt; &lt;</kbd> ${escapeHtml(t(lang, 'cheatOp3'))}</li>
+              <li><kbd>iw aw</kbd> ${escapeHtml(t(lang, 'cheatOp4'))}</li>
+              <li><kbd>i" i( i[ i{</kbd> ${escapeHtml(t(lang, 'cheatOp5'))}</li>
+              <li><kbd>it at</kbd> ${escapeHtml(t(lang, 'cheatOp6'))}</li>
             </ul>
           </div>
         </div>
@@ -187,6 +189,7 @@ export function renderCheatSheetModal(root, { onClose }) {
 }
 
 export function renderStatsModal(root, {
+  lang = 'es',
   progress,
   rank,
   onExport,
@@ -196,56 +199,58 @@ export function renderStatsModal(root, {
   onClose,
 }) {
   const byCat = progress.drillStats.byCategory || {};
-  const catRows = DRILL_CATEGORIES.map((cat) => {
-    const stat = byCat[cat.id] || { solved: 0, parHits: 0, warnings: 0 };
-    const ratio = stat.solved ? Math.round((stat.parHits / stat.solved) * 100) : 0;
-    return `
-      <div class="cat-stat-row">
-        <span class="cat-name">${escapeHtml(cat.name)}</span>
-        <span class="cat-bar-wrap"><span class="cat-bar-fill" style="width:${ratio}%"></span></span>
-        <span class="cat-nums">${stat.solved} hechos · ${ratio}% PAR · ${stat.warnings}⚠</span>
-      </div>
-    `;
-  }).join('');
+  const catRows = getDrillCategories(lang)
+    .map((cat) => {
+      const stat = byCat[cat.id] || { solved: 0, parHits: 0, warnings: 0 };
+      const ratio = stat.solved ? Math.round((stat.parHits / stat.solved) * 100) : 0;
+      return `
+        <div class="cat-stat-row">
+          <span class="cat-name">${escapeHtml(cat.label)}</span>
+          <span class="cat-bar-wrap"><span class="cat-bar-fill" style="width:${ratio}%"></span></span>
+          <span class="cat-nums">${escapeHtml(t(lang, 'catNums', { solved: stat.solved, ratio, warnings: stat.warnings }))}</span>
+        </div>
+      `;
+    })
+    .join('');
 
   root.innerHTML = `
     <div class="modal-backdrop" role="dialog" aria-modal="true">
       <div class="modal-card wide-card">
         <div class="modal-header-bar">
-          <h2>Estadísticas y Niveles JSON</h2>
+          <h2>${escapeHtml(t(lang, 'statsTitle'))}</h2>
           <button class="arcade-btn mini" id="btn-close-modal" type="button">ESC</button>
         </div>
 
         <div class="victory-stats">
           <div class="stat-box">
-            <span class="stat-lbl">CAMPAÑA</span>
+            <span class="stat-lbl">${escapeHtml(t(lang, 'statCampaign'))}</span>
             <span class="stat-val">${rank.completedCount}/${rank.totalLevels}</span>
           </div>
           <div class="stat-box">
-            <span class="stat-lbl">DRILLS</span>
+            <span class="stat-lbl">${escapeHtml(t(lang, 'statDrills'))}</span>
             <span class="stat-val">${progress.drillStats.totalSolved}</span>
           </div>
           <div class="stat-box">
-            <span class="stat-lbl">MEJOR RACHA</span>
+            <span class="stat-lbl">${escapeHtml(t(lang, 'statStreak'))}</span>
             <span class="stat-val text-gold">${progress.drillStats.bestStreak}</span>
           </div>
         </div>
 
         <div class="stats-section">
-          <h3>Drills por categoría</h3>
+          <h3>${escapeHtml(t(lang, 'statsByCat'))}</h3>
           ${catRows}
         </div>
 
         <div class="stats-section">
-          <h3>Importar niveles propios (JSON)</h3>
-          <p class="helper-text">Ejemplo: <code>{"title":"Mi reto","language":"bash","initialLines":["echo old"],"goal":{"type":"text","expectedLines":["echo new"]},"optimalSolution":{"keys":["f","o","c","w","n","e","w","Escape"],"display":"focwnew&lt;Esc&gt;","explanation":"Cambiar palabra"}}</code></p>
-          <textarea id="custom-level-json" class="dojo-textarea" rows="4" placeholder='Pega aquí un objeto JSON o array de niveles...'></textarea>
+          <h3>${escapeHtml(t(lang, 'customTitle'))}</h3>
+          <p class="helper-text"><code>{"title":"My stage","language":"bash","initialLines":["echo old"],"goal":{"type":"text","expectedLines":["echo new"]},"optimalSolution":{"keys":["f","o","c","w","n","e","w","Escape"],"display":"focwnew&lt;Esc&gt;","explanation":"Change word"}}</code></p>
+          <textarea id="custom-level-json" class="dojo-textarea" rows="4" placeholder="${escapeHtml(t(lang, 'customPlaceholder'))}"></textarea>
           <div id="custom-msg" class="inline-msg"></div>
           <div class="modal-actions left">
-            <button class="arcade-btn primary" id="btn-import-levels" type="button">Añadir niveles</button>
-            <button class="arcade-btn secondary" id="btn-export-progress" type="button">Copiar progreso JSON</button>
-            <button class="arcade-btn secondary" id="btn-import-progress" type="button">Restaurar desde textarea</button>
-            <button class="arcade-btn danger" id="btn-reset-progress" type="button">Reiniciar progreso</button>
+            <button class="arcade-btn primary" id="btn-import-levels" type="button">${escapeHtml(t(lang, 'btnAddLevels'))}</button>
+            <button class="arcade-btn secondary" id="btn-export-progress" type="button">${escapeHtml(t(lang, 'btnExportProgress'))}</button>
+            <button class="arcade-btn secondary" id="btn-import-progress" type="button">${escapeHtml(t(lang, 'btnImportProgress'))}</button>
+            <button class="arcade-btn danger" id="btn-reset-progress" type="button">${escapeHtml(t(lang, 'btnResetProgress'))}</button>
           </div>
         </div>
       </div>
@@ -264,7 +269,7 @@ export function renderStatsModal(root, {
     try {
       const added = onAddCustomLevels(textarea.value);
       msgEl.className = 'inline-msg is-ok';
-      msgEl.textContent = `✓ Añadido(s) ${added.length} nivel(es) personalizado(s).`;
+      msgEl.textContent = t(lang, 'msgAddedLevels', { count: added.length });
       textarea.value = '';
     } catch (err) {
       msgEl.className = 'inline-msg is-err';
@@ -277,14 +282,14 @@ export function renderStatsModal(root, {
     textarea.value = json;
     textarea.select();
     msgEl.className = 'inline-msg is-ok';
-    msgEl.textContent = 'Progreso exportado al cuadro de texto. Cópialo para guardarlo.';
+    msgEl.textContent = t(lang, 'msgExported');
   });
 
   root.querySelector('#btn-import-progress')?.addEventListener('click', () => {
     try {
       onImportProgress(textarea.value);
       msgEl.className = 'inline-msg is-ok';
-      msgEl.textContent = '✓ Progreso restaurado.';
+      msgEl.textContent = t(lang, 'msgImported');
     } catch (err) {
       msgEl.className = 'inline-msg is-err';
       msgEl.textContent = `Error: ${err.message}`;
@@ -292,7 +297,7 @@ export function renderStatsModal(root, {
   });
 
   root.querySelector('#btn-reset-progress')?.addEventListener('click', () => {
-    if (confirm('¿Seguro que quieres borrar todo tu progreso local?')) {
+    if (confirm(t(lang, 'confirmReset'))) {
       onResetProgress();
       onClose();
     }

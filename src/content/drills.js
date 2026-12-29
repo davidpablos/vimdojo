@@ -1,16 +1,23 @@
 /**
  * Generador procedural de Drills (práctica infinita) ponderado por puntos débiles.
- * Todos los drills generados incluyen optimalSolution verificable contra VimEngine.
+ * Bilingüe ES/EN. Todos los drills incluyen optimalSolution verificable contra VimEngine.
  */
 
 export const DRILL_CATEGORIES = [
-  { id: 'navigation', name: 'Navegación', keys: 'hjkl 0 $ G gg' },
-  { id: 'words', name: 'Palabras', keys: 'w b e W B E' },
-  { id: 'find', name: 'Francotirador', keys: 'f F t T ; ,' },
-  { id: 'editing', name: 'Edición', keys: 'r x A I' },
-  { id: 'operators', name: 'Operadores', keys: 'dw dd cw D' },
-  { id: 'textObjects', name: 'Text Objects', keys: 'diw ci" ci(' },
+  { id: 'navigation', name: 'Navegación', nameEn: 'Navigation', keys: 'hjkl 0 $ G gg' },
+  { id: 'words', name: 'Palabras', nameEn: 'Words', keys: 'w b e W B E' },
+  { id: 'find', name: 'Francotirador', nameEn: 'Sniper', keys: 'f F t T ; ,' },
+  { id: 'editing', name: 'Edición', nameEn: 'Editing', keys: 'r x A I' },
+  { id: 'operators', name: 'Operadores', nameEn: 'Operators', keys: 'dw dd cw D' },
+  { id: 'textObjects', name: 'Text Objects', nameEn: 'Text Objects', keys: 'diw ci" ci(' },
 ];
+
+export function getDrillCategories(lang = 'es') {
+  return DRILL_CATEGORIES.map((c) => ({
+    ...c,
+    label: lang === 'en' ? c.nameEn : c.name,
+  }));
+}
 
 function pick(arr, rng) {
   return arr[Math.floor(rng() * arr.length)];
@@ -20,10 +27,6 @@ function randInt(min, max, rng) {
   return min + Math.floor(rng() * (max - min + 1));
 }
 
-/**
- * Elige una categoría dando más peso a las menos practicadas,
- * con menor tasa de Par o más avisos del Coach.
- */
 export function pickSmartCategory(drillStats = {}, rng = Math.random) {
   const byCat = drillStats.byCategory || {};
   const weights = DRILL_CATEGORIES.map((cat) => {
@@ -43,7 +46,7 @@ export function pickSmartCategory(drillStats = {}, rng = Math.random) {
   return weights[0].id;
 }
 
-function buildNavigationDrill(rng) {
+function buildNavigationDrill(rng, lang) {
   const totalLines = 7;
   const startRow = randInt(0, 2, rng);
   const delta = randInt(2, 4, rng);
@@ -52,17 +55,24 @@ function buildNavigationDrill(rng) {
   const lines = Array.from({ length: totalLines }, (_, i) => `const ${words[i]} = ${10 + i * 7};`);
   const endCol = lines[targetRow].length - 1;
   const keys = [String(delta), 'j', '$'];
+  const en = lang === 'en';
 
   return {
     id: `drill-nav-${Math.floor(rng() * 1e6)}`,
     isDrill: true,
     category: 'navigation',
-    title: 'Drill: Salto vertical + frontera',
+    title: en ? 'Drill: Vertical jump + line end' : 'Drill: Salto vertical + frontera',
     language: 'js',
     filename: 'drill_nav.js',
     teaches: [`${delta}j`, '$'],
-    brief: `Baja ${delta} líneas de un solo golpe con ${delta}j y salta al final con $.`,
-    hints: [`Usa ${delta}j en lugar de pulsar j repetidamente.`],
+    brief: en
+      ? `Drop ${delta} lines in one shot with ${delta}j and jump to the end with $.`
+      : `Baja ${delta} líneas de un solo golpe con ${delta}j y salta al final con $.`,
+    hints: [
+      en
+        ? `Use ${delta}j instead of hammering j repeatedly.`
+        : `Usa ${delta}j en lugar de pulsar j repetidamente.`,
+    ],
     initialLines: lines,
     initialCursor: { row: startRow, col: 0 },
     goal: {
@@ -75,13 +85,15 @@ function buildNavigationDrill(rng) {
     optimalSolution: {
       keys,
       display: `${delta}j $`,
-      explanation: `Un conteo ${delta}j seguido de $ cruza el archivo en solo ${keys.length} teclas.`,
+      explanation: en
+        ? `A counted ${delta}j followed by $ crosses the file in just ${keys.length} keys.`
+        : `Un conteo ${delta}j seguido de $ cruza el archivo en solo ${keys.length} teclas.`,
     },
     par: keys.length,
   };
 }
 
-function buildWordsDrill(rng) {
+function buildWordsDrill(rng, lang) {
   const pool = ['uno', 'dos', 'tres', 'dojo', 'vim', 'arco', 'sol', 'mar', 'luz', 'red'];
   const picked = [pick(pool, rng), pick(pool, rng), pick(pool, rng), pick(pool, rng)];
   const line = `${picked[0]} ${picked[1]} ${picked[2]} ${picked[3]}`;
@@ -91,17 +103,20 @@ function buildWordsDrill(rng) {
     targetCol += picked[i].length + 1;
   }
   const keys = [String(targetWordIdx), 'w'];
+  const en = lang === 'en';
 
   return {
     id: `drill-words-${Math.floor(rng() * 1e6)}`,
     isDrill: true,
     category: 'words',
-    title: 'Drill: Conteo de palabras',
+    title: en ? 'Drill: Counted word jump' : 'Drill: Conteo de palabras',
     language: 'txt',
     filename: 'drill_words.txt',
     teaches: [`${targetWordIdx}w`],
-    brief: `Salta al inicio de "${picked[targetWordIdx]}" usando un solo conteo con w.`,
-    hints: [`Pulsa ${targetWordIdx} y luego w.`],
+    brief: en
+      ? `Jump to the start of "${picked[targetWordIdx]}" using a single counted w motion.`
+      : `Salta al inicio de "${picked[targetWordIdx]}" usando un solo conteo con w.`,
+    hints: [en ? `Press ${targetWordIdx} then w.` : `Pulsa ${targetWordIdx} y luego w.`],
     initialLines: [line],
     initialCursor: { row: 0, col: 0 },
     goal: {
@@ -111,13 +126,15 @@ function buildWordsDrill(rng) {
     optimalSolution: {
       keys,
       display: `${targetWordIdx}w`,
-      explanation: `${targetWordIdx}w salta exactamente ${targetWordIdx} palabras en 2 pulsaciones.`,
+      explanation: en
+        ? `${targetWordIdx}w leaps exactly ${targetWordIdx} words in 2 keystrokes.`
+        : `${targetWordIdx}w salta exactamente ${targetWordIdx} palabras en 2 pulsaciones.`,
     },
     par: keys.length,
   };
 }
 
-function buildFindDrill(rng) {
+function buildFindDrill(rng, lang) {
   const chars = [':', '=', '@', '#', ';'];
   const ch = pick(chars, rng);
   const left = pick(['host', 'user', 'path', 'role'], rng);
@@ -125,17 +142,20 @@ function buildFindDrill(rng) {
   const line = `const cfg = "${left} ${ch} ${right}";`;
   const targetCol = line.indexOf(ch);
   const keys = ['f', ch];
+  const en = lang === 'en';
 
   return {
     id: `drill-find-${Math.floor(rng() * 1e6)}`,
     isDrill: true,
     category: 'find',
-    title: `Drill: Francotirador f${ch}`,
+    title: en ? `Drill: Sniper f${ch}` : `Drill: Francotirador f${ch}`,
     language: 'js',
     filename: 'drill_find.js',
     teaches: ['f', ch],
-    brief: `Aterriza directamente sobre "${ch}" usando f${ch}.`,
-    hints: [`Pulsa f y luego ${ch}.`],
+    brief: en
+      ? `Land straight on "${ch}" using f${ch}.`
+      : `Aterriza directamente sobre "${ch}" usando f${ch}.`,
+    hints: [en ? `Press f then ${ch}.` : `Pulsa f y luego ${ch}.`],
     initialLines: [line],
     initialCursor: { row: 0, col: 0 },
     goal: {
@@ -145,30 +165,35 @@ function buildFindDrill(rng) {
     optimalSolution: {
       keys,
       display: `f${ch}`,
-      explanation: `f${ch} cruza toda la línea sin pulsar l.`,
+      explanation: en
+        ? `f${ch} crosses the whole line without touching l.`
+        : `f${ch} cruza toda la línea sin pulsar l.`,
     },
     par: keys.length,
   };
 }
 
-function buildEditingDrill(rng) {
+function buildEditingDrill(rng, lang) {
   const oldDigit = String(randInt(1, 5, rng));
   const newDigit = String(randInt(6, 9, rng));
   const key = pick(['port', 'code', 'tier', 'lvl'], rng);
   const line = `${key} = ${oldDigit}`;
   const expected = `${key} = ${newDigit};`;
   const keys = ['$', 'r', newDigit, 'a', ';', 'Escape'];
+  const en = lang === 'en';
 
   return {
     id: `drill-edit-${Math.floor(rng() * 1e6)}`,
     isDrill: true,
     category: 'editing',
-    title: 'Drill: Reemplazar y cerrar línea',
+    title: en ? 'Drill: Replace & close line' : 'Drill: Reemplazar y cerrar línea',
     language: 'js',
     filename: 'drill_edit.js',
     teaches: ['$', 'r', 'a'],
-    brief: `Cambia el dígito "${oldDigit}" por "${newDigit}" y añade ";" al final.`,
-    hints: ['Usa $, r<dígito>, a; y Esc.'],
+    brief: en
+      ? `Change "${oldDigit}" to "${newDigit}" and append ";" at the end.`
+      : `Cambia el dígito "${oldDigit}" por "${newDigit}" y añade ";" al final.`,
+    hints: [en ? 'Use $, r<digit>, a;, and Esc.' : 'Usa $, r<dígito>, a; y Esc.'],
     initialLines: [line],
     initialCursor: { row: 0, col: 0 },
     goal: {
@@ -178,30 +203,33 @@ function buildEditingDrill(rng) {
     optimalSolution: {
       keys,
       display: `$r${newDigit}a;<Esc>`,
-      explanation: 'r reemplaza sin salir de NORMAL; a añade al final.',
+      explanation: en
+        ? 'r replaces without leaving NORMAL; a appends at the end.'
+        : 'r reemplaza sin salir de NORMAL; a añade al final.',
     },
     par: keys.length,
   };
 }
 
-function buildOperatorsDrill(rng) {
+function buildOperatorsDrill(rng, lang) {
   const junk = pick(['viejo', 'temp', 'debug', 'extra'], rng);
   const keep = pick(['activo', 'listo', 'final', 'prod'], rng);
   const line = `const estado = ${junk} ${keep};`;
   const expected = `const estado = ${keep};`;
   const startCol = line.indexOf(junk);
   const keys = ['d', 'w'];
+  const en = lang === 'en';
 
   return {
     id: `drill-op-${Math.floor(rng() * 1e6)}`,
     isDrill: true,
     category: 'operators',
-    title: 'Drill: Borrar palabra sobrante',
+    title: en ? 'Drill: Delete extra word' : 'Drill: Borrar palabra sobrante',
     language: 'js',
     filename: 'drill_op.js',
     teaches: ['d', 'w'],
-    brief: `Elimina "${junk} " de un solo golpe.`,
-    hints: ['Usa dw desde el inicio de la palabra.'],
+    brief: en ? `Remove "${junk} " in one shot.` : `Elimina "${junk} " de un solo golpe.`,
+    hints: [en ? 'Use dw from the start of the word.' : 'Usa dw desde el inicio de la palabra.'],
     initialLines: [line],
     initialCursor: { row: 0, col: startCol },
     goal: {
@@ -211,13 +239,15 @@ function buildOperatorsDrill(rng) {
     optimalSolution: {
       keys,
       display: 'dw',
-      explanation: 'dw borra la palabra y su espacio posterior en 2 teclas.',
+      explanation: en
+        ? 'dw deletes the word and its trailing space in 2 keystrokes.'
+        : 'dw borra la palabra y su espacio posterior en 2 teclas.',
     },
     par: keys.length,
   };
 }
 
-function buildTextObjectsDrill(rng) {
+function buildTextObjectsDrill(rng, lang) {
   const oldVal = pick(['antiguo', 'pendiente', 'temporal', 'sin_definir'], rng);
   const newVal = pick(['ok', 'go', 'on', 'up'], rng);
   const prop = pick(['modo', 'estado', 'tema', 'rango'], rng);
@@ -225,17 +255,24 @@ function buildTextObjectsDrill(rng) {
   const expected = `{ "${prop}": "${newVal}" }`;
   const insideCol = line.lastIndexOf(oldVal) + Math.floor(oldVal.length / 2);
   const keys = ['c', 'i', '"', ...newVal.split(''), 'Escape'];
+  const en = lang === 'en';
 
   return {
     id: `drill-to-${Math.floor(rng() * 1e6)}`,
     isDrill: true,
     category: 'textObjects',
-    title: 'Drill: Cambiar dentro de comillas',
+    title: en ? 'Drill: Change inside quotes' : 'Drill: Cambiar dentro de comillas',
     language: 'json',
     filename: 'drill_obj.json',
     teaches: ['c', 'i', '"'],
-    brief: `Reemplaza el valor entre comillas por "${newVal}" usando ci".`,
-    hints: ['ci" borra el interior de las comillas y te deja listo para escribir.'],
+    brief: en
+      ? `Replace the quoted value with "${newVal}" using ci".`
+      : `Reemplaza el valor entre comillas por "${newVal}" usando ci".`,
+    hints: [
+      en
+        ? 'ci" wipes inside the quotes and puts you straight into INSERT.'
+        : 'ci" borra el interior de las comillas y te deja listo para escribir.',
+    ],
     initialLines: [line],
     initialCursor: { row: 0, col: insideCol },
     goal: {
@@ -245,29 +282,28 @@ function buildTextObjectsDrill(rng) {
     optimalSolution: {
       keys,
       display: `ci"${newVal}<Esc>`,
-      explanation: 'Con ci" no importa en qué letra del string esté el cursor.',
+      explanation: en
+        ? 'With ci", it does not matter which character inside the string your cursor sits on.'
+        : 'Con ci" no importa en qué letra del string esté el cursor.',
     },
     par: keys.length,
   };
 }
 
-/**
- * Genera un reto aleatorio en la categoría solicitada.
- */
-export function generateDrill(category = 'navigation', rng = Math.random) {
+export function generateDrill(category = 'navigation', rng = Math.random, lang = 'es') {
   switch (category) {
     case 'words':
-      return buildWordsDrill(rng);
+      return buildWordsDrill(rng, lang);
     case 'find':
-      return buildFindDrill(rng);
+      return buildFindDrill(rng, lang);
     case 'editing':
-      return buildEditingDrill(rng);
+      return buildEditingDrill(rng, lang);
     case 'operators':
-      return buildOperatorsDrill(rng);
+      return buildOperatorsDrill(rng, lang);
     case 'textObjects':
-      return buildTextObjectsDrill(rng);
+      return buildTextObjectsDrill(rng, lang);
     case 'navigation':
     default:
-      return buildNavigationDrill(rng);
+      return buildNavigationDrill(rng, lang);
   }
 }

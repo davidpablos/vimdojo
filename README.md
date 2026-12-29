@@ -1,78 +1,82 @@
 # VimDojo
 
-Juego web interactivo, en español, **100% local y sin dependencias** para aprender Vim desarrollando memoria muscular sobre código real, con estética **16-Bit Neo-Dojo / Retro CRT Arcade**.
+**English** | [Español](README.es.md)
 
-**Demo online (GitHub Pages):** https://davidpablos.github.io/vimdojo/
+An interactive, **zero-dependency, 100% local & offline** web game to master Vim muscle memory on real code — wrapped in a handcrafted **16-Bit Neo-Dojo / Retro CRT Arcade** aesthetic.
 
-## ¿Qué aporta frente a otros juegos de Vim?
+**Live demo (GitHub Pages):** https://davidpablos.github.io/vimdojo/
 
-- **Gratis, local, en español y sin cuentas:** sin paywalls ni rastreadores. Todo el progreso vive en `localStorage`.
-- **Gramática de Vim en vivo:** visualiza en tiempo real las 4 piezas (`[CONTEO] + [OPERADOR] + [MODIFICADOR i/a] + [MOVIMIENTO/OBJETO]`) mientras pulsas teclas.
-- **Coach anti-malos hábitos (Vim Sensei) + sistema de Par (1–3★):** detecta spam de `hjkl`, `x`, `Backspace` o uso de flechas y compara tu secuencia con la solución óptima.
-- **38 niveles en 7 cinturones:** Blanco → Amarillo → Naranja → Verde → Azul → Morado → Negro sobre snippets reales de JS, Python, Bash, JSON, HTML y configs de Linux.
-- **Modo Drills procedural:** genera retos infinitos ponderados hacia tus categorías más flojas.
-- **Sandbox libre + Niveles JSON propios:** importa tus propios retos (por ejemplo scripts o configs del trabajo).
-- **Aislado del host:** cero `node_modules`, cero fuentes/CDNs externos, cabeceras CSP estrictas (`connect-src 'none'`), y listo para ejecutarse en contenedor read-only.
+## Why VimDojo?
 
-## Ejecutar en local (sin instalar nada)
+- **Bilingual (`EN` / `ES`):** auto-detects browser language on first visit, with an instant toggle in the top bar.
+- **Free, local, no accounts:** no paywalls, no trackers, no backend. All progress lives in `localStorage`.
+- **Live Vim Grammar Visualizer:** breaks down pending commands in real time across 4 slots — `[COUNT] + [OPERATOR] + [i/a] + [MOTION / OBJECT]` — and suggests valid continuations (`ci"`, `ci(`, `ci{`, `ciw`).
+- **Anti-bad-habit Sensei Coach + Par scoring (1–3★):** blocks arrow keys by default (`NO ←↑↓→`), catches `hjkl`/`x`/`Backspace` spamming and empty `i`/`Esc` loops, enables **relative line numbers (`REL`)**, and compares your exact sequence against the optimal solution.
+- **38 progressive stages across 7 belts:** White → Yellow → Orange → Green → Blue → Purple → Black over real JS, Python, Bash, JSON, HTML, and Linux config snippets.
+- **Procedural Drills (weak-spot weighting):** infinite drills generated automatically with extra weight on categories where you miss Par or trigger Coach warnings.
+- **Free Sandbox + Custom JSON stages:** paste your own challenges (e.g., Nginx, SSH, Bash scripts) directly from **STATS**.
+- **Mobile-ready preview:** slide-out `☰ DOJO` drawer, dismissible PC recommendation banner, and a touchable mechanical keyboard with a `⇧` layer for Vim symbols (`$`, `^`, `{`, `}`, `"`, `/`, etc.).
+- **Isolated from the host:** zero `node_modules`, zero external fonts or CDNs, strict CSP (`connect-src 'none'`), and ready to run in a read-only non-root container.
 
-Requiere Node.js 18+ (probado en Node 26):
+## Run locally (no install required)
+
+Requires Node.js 18+ (tested on Node 26):
 
 ```bash
 node scripts/serve.mjs
 ```
 
-Abre `http://127.0.0.1:4173` en tu navegador.
+Open `http://127.0.0.1:4173` in your browser.
 
-## Ejecutar aislado en contenedor (Docker o Podman)
+## Run isolated in a container (Docker / Podman)
 
 ```bash
 docker compose up --build
-# o con Podman:
+# or with Podman:
 podman compose up --build
 ```
 
-El contenedor corre como usuario sin privilegios (`1000:1000`), sistema de archivos de solo lectura (`read_only: true`), sin capabilities (`cap_drop: [ALL]`) y expuesto únicamente en `127.0.0.1:4173`.
+The container runs as an unprivileged user (`1000:1000`) with `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, and binds exclusively to `127.0.0.1:4173`.
 
-## Despliegue en GitHub Pages (CI/CD)
+## GitHub Pages CI/CD
 
-El workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) ejecuta `node --test tests/*.test.mjs` en cada push o pull request a `main` y, solo si todos los tests pasan en `main`, publica una carpeta limpia (`index.html`, `styles/`, `src/` y `.nojekyll`) en **GitHub Pages**.
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs `node --test tests/*.test.mjs` on Node 22 for every push and pull request targeting `main`. Only when all tests pass on `main` does it package a clean static artifact (`index.html`, `styles/`, `src/`, and `.nojekyll`) and deploy to **GitHub Pages**.
 
-Para activarlo en el repositorio: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+To enable it: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-## Tests automatizados
+## Run automated tests
 
-Ejecuta la suite de tests (motor Vim, gramática, coach, los **38 niveles de campaña** y **30 drills aleatorios**):
+Executes the full suite covering the Vim engine, live grammar parser, Sensei coach, i18n completeness, all **38 campaign stages**, and **30 procedural drills**:
 
 ```bash
 node --test tests/*.test.mjs
 ```
 
-## Comandos Vim soportados
+## Supported Vim commands
 
-| Categoría | Comandos |
+| Category | Commands |
 | :--- | :--- |
-| Movimiento | `h`, `j`, `k`, `l`, `0`, `^`, `$`, `gg`, `G`, `<n>G`, `{`, `}`, `%` |
-| Palabras | `w`, `b`, `e`, `W`, `B`, `E` |
-| Francotirador | `f`, `F`, `t`, `T`, `;`, `,` |
-| Búsqueda | `/`, `?`, `n`, `N`, `*`, `#` |
-| Modos e inserción | `i`, `a`, `I`, `A`, `o`, `O`, `Esc`, `Ctrl+[` |
-| Edición rápida | `x`, `X`, `r<char>`, `s`, `S`, `D`, `C`, `Y`, `J`, `~` |
-| Operadores | `d`, `c`, `y`, `>`, `<` + formas dobladas `dd`, `cc`, `yy`, `>>`, `<<` |
-| Text Objects | `iw`/`aw`, `iW`/`aW`, `i"`/`a"`, `i'`/`a'`, `` i` ``/`` a` ``, `i(`/ `a(`, `i[`/`a[`, `i{`/`a{`, `it`/`at` |
-| Visual y utilidades | `v`, `V`, `p`, `P`, `u`, `Ctrl+r`, `.` (dot repeat), conteos (`3w`, `5j`, `2dw`, `d2w`) |
+| Movement | `h`, `j`, `k`, `l`, `0`, `^`, `$`, `gg`, `G`, `<n>G`, `{`, `}`, `%` |
+| Words | `w`, `b`, `e`, `W`, `B`, `E` |
+| Sniper | `f`, `F`, `t`, `T`, `;`, `,` |
+| Search | `/`, `?`, `n`, `N`, `*`, `#` |
+| Modes & Insert | `i`, `a`, `I`, `A`, `o`, `O`, `Esc`, `Ctrl+[` |
+| Quick editing | `x`, `X`, `r<char>`, `s`, `S`, `D`, `C`, `Y`, `J`, `~` |
+| Operators | `d`, `c`, `y`, `>`, `<` + doubled forms `dd`, `cc`, `yy`, `>>`, `<<` |
+| Text Objects | `iw`/`aw`, `iW`/`aW`, `i"`/`a"`, `i'`/`a'`, `` i` ``/`` a` ``, `i(`/`a(`, `i[`/`a[`, `i{`/`a{`, `it`/`at` |
+| Visual & extras | `v`, `V`, `p`, `P`, `u`, `Ctrl+r`, `.` (dot repeat), counts (`3w`, `5j`, `2dw`, `d2w`) |
 
-## Formato para añadir niveles personalizados (JSON)
+## Custom stages (JSON format)
 
-Desde el botón **STATS** puedes pegar un objeto JSON o un array de niveles:
+Open **STATS** and paste a JSON object or array of stage definitions:
 
 ```json
 {
-  "title": "Cambiar puerto Nginx",
+  "title": "Switch Nginx port",
   "language": "conf",
   "filename": "nginx.conf",
   "teaches": ["f", "c", "w"],
-  "brief": "Cambia el puerto 80 por 443.",
+  "brief": "Change port 80 to 443.",
   "initialLines": ["  listen 80;"],
   "initialCursor": { "row": 0, "col": 0 },
   "goal": {
@@ -82,25 +86,27 @@ Desde el botón **STATS** puedes pegar un objeto JSON o un array de niveles:
   "optimalSolution": {
     "keys": ["f", "8", "c", "w", "4", "4", "3", "Escape"],
     "display": "f8cw443<Esc>",
-    "explanation": "Salta al 8 con f8 y cambia la palabra con cw."
+    "explanation": "Jump to 8 with f8 and change the word with cw."
   }
 }
 ```
 
-## Estructura del proyecto
+## Project structure
 
 ```text
 vimdojo/
-├── index.html
-├── styles/main.css
-├── scripts/serve.mjs       # Servidor estático endurecido (CSP, sin dotfiles)
+├── index.html              # Portable CSP + app shell
+├── styles/main.css         # 16-Bit Neo-Dojo theme & responsive layout
+├── scripts/serve.mjs       # Hardened static HTTP server (CSP, no dotfiles)
 ├── Dockerfile & compose.yml
+├── .github/workflows/pages.yml
 ├── src/
 │   ├── engine/             # motions.js, vimEngine.js, grammar.js, coach.js
-│   ├── content/            # campaign.js (38 niveles), drills.js
-│   ├── state/storage.js    # Persistencia localStorage + niveles JSON
+│   ├── content/            # campaign.js (38 stages), drills.js
+│   ├── i18n/               # i18n.js, campaignEn.js (ES/EN translations)
+│   ├── state/storage.js    # localStorage persistence + custom JSON levels
 │   ├── ui/                 # pixelArt.js, sound.js, editorView.js, grammarHud.js,
 │   │                       # keyboardMap.js, sidebarView.js, modals.js
 │   └── main.js
-└── tests/                  # Suites node:test
+└── tests/                  # node:test suites
 ```

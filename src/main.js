@@ -1,5 +1,5 @@
 /**
- * Controlador principal de VimDojo.
+ * Controlador principal de VimDojo (bilingüe ES/EN).
  * Conecta VimEngine, Gramática, Coach, Campaña, Drills, Sandbox y UI Neo-Dojo.
  */
 
@@ -7,7 +7,8 @@ import { applyKey, createState } from './engine/vimEngine.js';
 import { parseGrammar } from './engine/grammar.js';
 import { analyzeKeystroke, evaluateAttempt } from './engine/coach.js';
 import { checkGoal, LEVELS, WORLDS } from './content/campaign.js';
-import { DRILL_CATEGORIES, generateDrill, pickSmartCategory } from './content/drills.js';
+import { generateDrill, getDrillCategories, pickSmartCategory } from './content/drills.js';
+import { detectDefaultLang, localizeLevel, t } from './i18n/i18n.js';
 import {
   addCustomLevels,
   computeBeltRank,
@@ -37,20 +38,20 @@ const SANDBOX_LEVEL = {
   brief: 'Practica sin límites ni puntuación. Prueba combos como ci", dd, yy, p, ., Vj> o *cw…',
   hints: ['Pulsa ? o el botón Chuleta para ver los comandos soportados.'],
   initialLines: [
-    '// Bienvenido al Sandbox de VimDojo',
-    'function entrenar(tecnica) {',
-    '  const mensaje = "Domina la gramática de Vim";',
-    '  const pasos = ["motion", "operator", "text-object"];',
-    '  return { tecnica, mensaje, pasos };',
+    '// Welcome to the VimDojo Sandbox',
+    'function train(skill) {',
+    '  const message = "Master Vim grammar";',
+    '  const steps = ["motion", "operator", "text-object"];',
+    '  return { skill, message, steps };',
     '}',
     '',
-    '// Prueba: ci"  |  da[  |  %  |  ddp  |  Vj>  |  *cw',
-    'const nivel = "blanco";',
-    'const meta  = "blanco";',
+    '// Try: ci"  |  da[  |  %  |  ddp  |  Vj>  |  *cw',
+    'const belt = "white";',
+    'const goal = "white";',
   ],
   initialCursor: { row: 0, col: 0 },
   goal: null,
-  optimalSolution: { keys: [], display: 'Libre', explanation: '' },
+  optimalSolution: { keys: [], display: 'Free', explanation: '' },
   par: 0,
 };
 
@@ -90,6 +91,14 @@ const dom = {
   modalRoot: document.getElementById('modal-root'),
 };
 
+function getLang() {
+  return app.progress.settings.lang || detectDefaultLang();
+}
+
+function getDisplayLevel() {
+  return localizeLevel(app.currentLevel, getLang());
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -128,6 +137,30 @@ function setMobileDrawer(open) {
   dom.sidebarBackdrop?.classList.toggle('hidden', !open);
 }
 
+function toggleLanguage() {
+  const next = getLang() === 'en' ? 'es' : 'en';
+  app.progress.settings.lang = next;
+  saveProgress(app.progress);
+
+  if (app.activeModal === 'cheatsheet') {
+    openCheatSheet();
+  } else if (app.activeModal === 'stats') {
+    openStatsModal();
+  } else if (app.activeModal === 'victory' && app.lastVictoryResult) {
+    const updatedResult = evaluateAttempt(
+      {
+        keystrokes: app.lastVictoryResult.keystrokes,
+        par: app.lastVictoryResult.par,
+        warnings: app.warnings,
+      },
+      next
+    );
+    openVictoryModal(updatedResult);
+  }
+
+  renderAll();
+}
+
 function selectMode(newMode) {
   app.mode = newMode;
   setMobileDrawer(false);
@@ -162,7 +195,7 @@ function startNewDrill(categoryOverride) {
       ? pickSmartCategory(app.progress.drillStats)
       : app.activeDrillCategory;
   app.mode = 'drills';
-  loadLevel(generateDrill(cat));
+  loadLevel(generateDrill(cat, Math.random, getLang()));
 }
 
 function getNextLevel() {
@@ -174,44 +207,48 @@ function getNextLevel() {
 }
 
 function renderTopbar() {
+  const lang = getLang();
   const s = app.progress.settings;
   const modeTitle =
     app.mode === 'sandbox'
-      ? 'SANDBOX LIBRE'
+      ? t(lang, 'modeSandbox')
       : app.mode === 'drills'
-      ? `DRILL · RACHA ${app.progress.drillStats.currentStreak}`
-      : 'CAMPAÑA';
+      ? t(lang, 'modeDrills', { streak: app.progress.drillStats.currentStreak })
+      : t(lang, 'modeCampaign');
 
   const drillBar =
     app.mode === 'drills'
       ? `
         <div class="drill-pills">
-          <button class="pill-btn ${app.activeDrillCategory === 'smart' ? 'is-active' : ''}" data-drill="smart" type="button">Inteligente</button>
-          ${DRILL_CATEGORIES.map(
-            (cat) =>
-              `<button class="pill-btn ${app.activeDrillCategory === cat.id ? 'is-active' : ''}" data-drill="${cat.id}" type="button">${escapeHtml(cat.name)}</button>`
-          ).join('')}
+          <button class="pill-btn ${app.activeDrillCategory === 'smart' ? 'is-active' : ''}" data-drill="smart" type="button">${escapeHtml(t(lang, 'drillSmart'))}</button>
+          ${getDrillCategories(lang)
+            .map(
+              (cat) =>
+                `<button class="pill-btn ${app.activeDrillCategory === cat.id ? 'is-active' : ''}" data-drill="${cat.id}" type="button">${escapeHtml(cat.label)}</button>`
+            )
+            .join('')}
         </div>
       `
       : '';
 
   dom.topbar.innerHTML = `
     <div class="topbar-left">
-      <button class="mobile-menu-btn" id="btn-open-drawer" type="button" aria-label="Abrir niveles">
+      <button class="mobile-menu-btn" id="btn-open-drawer" type="button" aria-label="${escapeHtml(t(lang, 'openLevels'))}">
         ${pixelLogoSvg()}
-        <span>☰ DOJO</span>
+        <span>${escapeHtml(t(lang, 'drawerBtn'))}</span>
       </button>
       <span class="topbar-badge">${shurikenSvg(12)} ${escapeHtml(modeTitle)}</span>
       ${drillBar}
     </div>
     <div class="topbar-controls">
-      <button class="toggle-btn ${s.relativeNumbers ? 'is-on' : ''}" id="btn-rel" type="button" title="Números de línea relativos">REL</button>
-      <button class="toggle-btn ${s.strictMode ? 'is-on' : ''}" id="btn-strict" type="button" title="Bloquear flechas en NORMAL">SIN ←↑↓→</button>
-      <button class="toggle-btn ${s.showKeyboard ? 'is-on' : ''}" id="btn-kb" type="button" title="Mostrar teclado mecánico">TECLADO</button>
-      <button class="toggle-btn ${s.soundEnabled ? 'is-on' : ''}" id="btn-sound" type="button" title="Sonido chiptune">${s.soundEnabled ? 'SFX ON' : 'SFX OFF'}</button>
-      <button class="toggle-btn action" id="btn-cheatsheet" type="button">CHULETA</button>
-      <button class="toggle-btn action" id="btn-stats" type="button">STATS</button>
-      <button class="toggle-btn action" id="btn-restart" type="button" title="Reiniciar reto">↻</button>
+      <button class="toggle-btn ${s.relativeNumbers ? 'is-on' : ''}" id="btn-rel" type="button" title="${escapeHtml(t(lang, 'btnRelTitle'))}">${escapeHtml(t(lang, 'btnRel'))}</button>
+      <button class="toggle-btn ${s.strictMode ? 'is-on' : ''}" id="btn-strict" type="button" title="${escapeHtml(t(lang, 'btnStrictTitle'))}">${escapeHtml(t(lang, 'btnStrict'))}</button>
+      <button class="toggle-btn ${s.showKeyboard ? 'is-on' : ''}" id="btn-kb" type="button" title="${escapeHtml(t(lang, 'btnKbTitle'))}">${escapeHtml(t(lang, 'btnKb'))}</button>
+      <button class="toggle-btn ${s.soundEnabled ? 'is-on' : ''}" id="btn-sound" type="button" title="${escapeHtml(t(lang, 'btnSfxTitle'))}">${escapeHtml(s.soundEnabled ? t(lang, 'btnSfxOn') : t(lang, 'btnSfxOff'))}</button>
+      <button class="toggle-btn action" id="btn-lang" type="button" title="${escapeHtml(t(lang, 'btnLangTitle'))}">${escapeHtml(t(lang, 'btnLangLabel'))}</button>
+      <button class="toggle-btn action" id="btn-cheatsheet" type="button">${escapeHtml(t(lang, 'btnCheat'))}</button>
+      <button class="toggle-btn action" id="btn-stats" type="button">${escapeHtml(t(lang, 'btnStats'))}</button>
+      <button class="toggle-btn action" id="btn-restart" type="button" title="${escapeHtml(t(lang, 'btnRestartTitle'))}">↻</button>
     </div>
   `;
 
@@ -236,6 +273,7 @@ function renderTopbar() {
     saveProgress(app.progress);
     renderAll();
   });
+  dom.topbar.querySelector('#btn-lang')?.addEventListener('click', toggleLanguage);
   dom.topbar.querySelector('#btn-cheatsheet')?.addEventListener('click', openCheatSheet);
   dom.topbar.querySelector('#btn-stats')?.addEventListener('click', openStatsModal);
   dom.topbar.querySelector('#btn-restart')?.addEventListener('click', () => loadLevel(app.currentLevel));
@@ -245,8 +283,28 @@ function renderTopbar() {
   });
 }
 
+function renderMobileBanner() {
+  if (!dom.mobileBanner) return;
+  const lang = getLang();
+  if (app.mobileBannerDismissed) {
+    dom.mobileBanner.innerHTML = '';
+    dom.mobileBanner.classList.add('is-dismissed');
+    return;
+  }
+  dom.mobileBanner.classList.remove('is-dismissed');
+  dom.mobileBanner.innerHTML = `
+    <span class="mobile-banner-text">${t(lang, 'mobileBanner')}</span>
+    <button class="mobile-banner-close" id="btn-dismiss-banner" type="button" aria-label="${escapeHtml(t(lang, 'mobileBannerClose'))}">×</button>
+  `;
+  dom.mobileBanner.querySelector('#btn-dismiss-banner')?.addEventListener('click', () => {
+    app.mobileBannerDismissed = true;
+    renderMobileBanner();
+  });
+}
+
 function renderMissionCard() {
-  const lvl = app.currentLevel;
+  const lang = getLang();
+  const lvl = getDisplayLevel();
   const teachesHtml = (lvl.teaches || [])
     .map((k) => `<kbd class="keycap mini">${escapeHtml(formatKeyLabel(k))}</kbd>`)
     .join('');
@@ -258,16 +316,16 @@ function renderMissionCard() {
 
   const goalTag =
     lvl.goal?.type === 'checkpoints'
-      ? `SELLOS (${app.checkpointIndex}/${lvl.goal.targets.length})`
+      ? t(lang, 'goalSeals', { done: app.checkpointIndex, total: lvl.goal.targets.length })
       : lvl.goal?.type === 'text'
-      ? 'EDITAR CÓDIGO'
-      : 'PRÁCTICA LIBRE';
+      ? t(lang, 'goalEdit')
+      : t(lang, 'goalFree');
 
   dom.missionCard.innerHTML = `
     <div class="mission-main">
       <div class="mission-title-row">
         <h2 class="mission-title">${escapeHtml(lvl.title)}</h2>
-        <span class="mission-tag">${goalTag}</span>
+        <span class="mission-tag">${escapeHtml(goalTag)}</span>
       </div>
       <p class="mission-brief">${escapeHtml(lvl.brief)}</p>
       ${hintsHtml}
@@ -276,7 +334,7 @@ function renderMissionCard() {
       <div class="teaches-group">${teachesHtml}</div>
       ${
         lvl.hints?.length
-          ? `<button class="arcade-btn mini secondary" id="btn-toggle-hint" type="button">${app.hintVisible ? 'Ocultar pista' : 'Ver pista'}</button>`
+          ? `<button class="arcade-btn mini secondary" id="btn-toggle-hint" type="button">${escapeHtml(app.hintVisible ? t(lang, 'hideHint') : t(lang, 'showHint'))}</button>`
           : ''
       }
     </div>
@@ -288,34 +346,20 @@ function renderMissionCard() {
   });
 }
 
-function renderMobileBanner() {
-  if (!dom.mobileBanner) return;
-  if (app.mobileBannerDismissed) {
-    dom.mobileBanner.innerHTML = '';
-    dom.mobileBanner.classList.add('is-dismissed');
-    return;
-  }
-  dom.mobileBanner.classList.remove('is-dismissed');
-  dom.mobileBanner.innerHTML = `
-    <span class="mobile-banner-text">
-      <strong>VimDojo brilla en PC</strong> con teclado físico — pero puedes probarlo ahora tocando las teclas abajo.
-    </span>
-    <button class="mobile-banner-close" id="btn-dismiss-banner" type="button" aria-label="Ocultar aviso">×</button>
-  `;
-  dom.mobileBanner.querySelector('#btn-dismiss-banner')?.addEventListener('click', () => {
-    app.mobileBannerDismissed = true;
-    renderMobileBanner();
-  });
-}
-
 function renderAll() {
+  const lang = getLang();
+  document.documentElement.lang = lang;
+  document.title = t(lang, 'pageTitle');
+
   const rank = computeBeltRank(app.progress, LEVELS.length);
-  const grammar = parseGrammar(app.vimState);
+  const grammar = parseGrammar(app.vimState, lang);
+  const displayLevel = getDisplayLevel();
 
   dom.sidebar.classList.toggle('is-open', app.mobileDrawerOpen);
   dom.sidebarBackdrop?.classList.toggle('hidden', !app.mobileDrawerOpen);
 
   renderSidebar(dom.sidebar, {
+    lang,
     mode: app.mode,
     levels: LEVELS,
     customLevels: app.progress.customLevels,
@@ -338,8 +382,9 @@ function renderAll() {
   renderMissionCard();
 
   renderEditor(dom.editorContainer, {
+    lang,
     state: app.vimState,
-    level: app.currentLevel,
+    level: displayLevel,
     checkpointIndex: app.checkpointIndex,
     almostDone: app.almostDone,
     previewRange: grammar.previewRange,
@@ -347,12 +392,14 @@ function renderAll() {
   });
 
   renderGoalPanel(dom.goalContainer, {
-    level: app.currentLevel,
+    lang,
+    level: displayLevel,
     state: app.vimState,
     almostDone: app.almostDone,
   });
 
   renderGrammarHud(dom.grammarHud, {
+    lang,
     grammar,
     state: app.vimState,
     coachWarning: app.activeCoachWarning,
@@ -387,13 +434,14 @@ function closeModal() {
 
 function openCheatSheet() {
   app.activeModal = 'cheatsheet';
-  renderCheatSheetModal(dom.modalRoot, { onClose: closeModal });
+  renderCheatSheetModal(dom.modalRoot, { lang: getLang(), onClose: closeModal });
 }
 
 function openStatsModal() {
   app.activeModal = 'stats';
   const rank = computeBeltRank(app.progress, LEVELS.length);
   renderStatsModal(dom.modalRoot, {
+    lang: getLang(),
     progress: app.progress,
     rank,
     onExport: () => exportProgressJson(app.progress),
@@ -423,7 +471,8 @@ function openVictoryModal(result) {
   const userTape = app.vimState.keystrokeLog.map((e) => e.key);
 
   renderVictoryModal(dom.modalRoot, {
-    level: app.currentLevel,
+    lang: getLang(),
+    level: getDisplayLevel(),
     result,
     isDrill: app.mode === 'drills',
     hasNext: Boolean(next),
@@ -455,16 +504,16 @@ function normalizeKeyboardEvent(e) {
   }
   if (e.ctrlKey && e.key.toLowerCase() === 'r') return 'Ctrl+r';
   if (e.ctrlKey && e.key === '[') return 'Escape';
-  if (e.ctrlKey || e.metaKey) return null; // Dejar atajos del navegador (Ctrl+T, Ctrl+L, Ctrl+W)
+  if (e.ctrlKey || e.metaKey) return null;
   return e.key;
 }
 
 function processVimKey(key) {
+  const lang = getLang();
   app.vimState = applyKey(app.vimState, key, {
     strictMode: app.progress.settings.strictMode,
   });
 
-  // Flash de teclado mecánico
   app.lastKeyFlash = key;
   clearTimeout(app.flashTimer);
   app.flashTimer = setTimeout(() => {
@@ -473,9 +522,8 @@ function processVimKey(key) {
     pressed.forEach((el) => el.classList.remove('is-pressed'));
   }, 120);
 
-  // Coach anti-malos hábitos
   const latest = app.vimState.keystrokeLog[app.vimState.keystrokeLog.length - 1];
-  const warning = analyzeKeystroke(app.vimState.keystrokeLog, latest);
+  const warning = analyzeKeystroke(app.vimState.keystrokeLog, latest, lang);
   if (warning) {
     triggerCoachWarning(warning);
     playSound(warning.code === 'arrow_key' ? 'blocked' : 'warn', app.progress.settings.soundEnabled);
@@ -483,7 +531,6 @@ function processVimKey(key) {
     playSound('key', app.progress.settings.soundEnabled);
   }
 
-  // Comprobar objetivo
   if (app.currentLevel.goal) {
     const status = checkGoal(app.currentLevel, app.vimState, {
       checkpointIndex: app.checkpointIndex,
@@ -495,11 +542,14 @@ function processVimKey(key) {
     app.checkpointIndex = status.nextCheckpointIndex;
 
     if (status.completed) {
-      const result = evaluateAttempt({
-        keystrokes: app.vimState.countKeystrokes,
-        par: app.currentLevel.par,
-        warnings: app.warnings,
-      });
+      const result = evaluateAttempt(
+        {
+          keystrokes: app.vimState.countKeystrokes,
+          par: app.currentLevel.par,
+          warnings: app.warnings,
+        },
+        lang
+      );
       if (app.mode === 'drills') {
         recordDrillResult(app.progress, app.currentLevel.category, result);
       } else {
@@ -516,21 +566,18 @@ function processVimKey(key) {
 }
 
 function handleGlobalKeyDown(e) {
-  // No interceptar teclas dentro de inputs/textareas
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) {
     if (e.key === 'Escape' && app.activeModal) closeModal();
     return;
   }
 
-  // Cerrar drawer móvil con Escape
   if (app.mobileDrawerOpen && e.key === 'Escape' && !app.activeModal) {
     e.preventDefault();
     setMobileDrawer(false);
     return;
   }
 
-  // Gestión de teclas en modales abiertos
   if (app.activeModal) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -555,7 +602,6 @@ function handleGlobalKeyDown(e) {
   const key = normalizeKeyboardEvent(e);
   if (!key) return;
 
-  // Evitar scroll/búsqueda rápida/recarga del navegador
   if (
     [' ', '/', "'", 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Ctrl+r'].includes(key)
   ) {

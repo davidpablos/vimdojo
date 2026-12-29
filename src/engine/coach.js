@@ -1,28 +1,67 @@
 /**
- * Coach anti-malos hábitos y evaluador de eficiencia (Par / Estrellas).
+ * Coach anti-malos hábitos y evaluador de eficiencia (Par / Estrellas) en ES/EN.
  */
 
 const DIRECTION_TIPS = {
-  h: 'Usa `b`/`B` para retroceder palabras, `0`/`^` para ir al inicio o `F<letra>` para saltar atrás.',
-  l: 'Usa `w`/`e` para saltar palabras, `$` para el final o `f<letra>` para ir directo al carácter.',
-  j: 'Usa un conteo como `4j`, `}` para saltar al siguiente bloque o `/` para buscar texto.',
-  k: 'Usa un conteo como `4k`, `{` para subir un bloque o `gg` para ir al principio.',
+  es: {
+    h: 'Usa `b`/`B` para retroceder palabras, `0`/`^` para ir al inicio o `F<letra>` para saltar atrás.',
+    l: 'Usa `w`/`e` para saltar palabras, `$` para el final o `f<letra>` para ir directo al carácter.',
+    j: 'Usa un conteo como `4j`, `}` para saltar al siguiente bloque o `/` para buscar texto.',
+    k: 'Usa un conteo como `4k`, `{` para subir un bloque o `gg` para ir al principio.',
+  },
+  en: {
+    h: 'Use `b`/`B` to move back by word, `0`/`^` for line start, or `F<char>` to jump backward.',
+    l: 'Use `w`/`e` to jump by word, `$` for line end, or `f<char>` to land straight on a character.',
+    j: 'Use a count like `4j`, `}` to jump to the next block, or `/` to search.',
+    k: 'Use a count like `4k`, `{` to jump up a block, or `gg` for top of file.',
+  },
+};
+
+const COACH_TEXT = {
+  es: {
+    arrowTitle: '¡Sin flechas en el dojo!',
+    arrowTip: 'Tus dedos deben vivir en la fila central: usa `h` (izq), `j` (abajo), `k` (arriba), `l` (der).',
+    spamTitle: (n, k) => `¡${n}× "${k}" seguidas!`,
+    xTip: 'Mejor borrar de un golpe: prueba `dw`, `d$`, `dt<letra>` o `dd` para la línea entera.',
+    bsTitle: 'Demasiado Backspace',
+    bsTip: 'En lugar de borrar letra a letra, pulsa `Esc` y usa `cw`, `ci"` o `dd` para editar más rápido.',
+    thrashTitle: 'Entrando y saliendo de INSERT',
+    thrashTip: 'Planifica el movimiento en NORMAL antes de pulsar `i`/`a`. Ahí es donde ganas velocidad.',
+    rankPar: 'Maestro del Par',
+    rankGood: 'Buen flujo',
+    rankOk: 'Completado',
+    badgeGood: 'BIEN',
+  },
+  en: {
+    arrowTitle: 'No arrow keys in the dojo!',
+    arrowTip: 'Keep your fingers on the home row: `h` (left), `j` (down), `k` (up), `l` (right).',
+    spamTitle: (n, k) => `${n}× "${k}" in a row!`,
+    xTip: 'Delete in one shot instead: try `dw`, `d$`, `dt<char>`, or `dd` for the whole line.',
+    bsTitle: 'Too much Backspace',
+    bsTip: 'Instead of deleting letter by letter, hit `Esc` and use `cw`, `ci"`, or `dd`.',
+    thrashTitle: 'Bouncing in & out of INSERT',
+    thrashTip: 'Plan your move in NORMAL mode before hitting `i`/`a`. That is where speed comes from.',
+    rankPar: 'Par Master',
+    rankGood: 'Great flow',
+    rankOk: 'Completed',
+    badgeGood: 'GOOD',
+  },
 };
 
 /**
  * Analiza el historial de pulsaciones y devuelve un consejo si detecta un mal hábito.
- * @param {Array<{key:string, mode:string, valid:boolean, eventType?:string}>} history
- * @param {{key:string, mode:string, valid:boolean, eventType?:string}} latestEntry
  */
-export function analyzeKeystroke(history, latestEntry) {
+export function analyzeKeystroke(history, latestEntry, lang = 'es') {
   if (!latestEntry) return null;
+  const C = COACH_TEXT[lang] || COACH_TEXT.es;
+  const tips = DIRECTION_TIPS[lang] || DIRECTION_TIPS.es;
 
   if (latestEntry.eventType === 'arrow_blocked') {
     return {
       code: 'arrow_key',
       severity: 'warn',
-      title: '¡Sin flechas en el dojo!',
-      tip: 'Tus dedos deben vivir en la fila central: usa `h` (izq), `j` (abajo), `k` (arriba), `l` (der).',
+      title: C.arrowTitle,
+      tip: C.arrowTip,
       category: 'navigation',
     };
   }
@@ -30,7 +69,6 @@ export function analyzeKeystroke(history, latestEntry) {
   const key = latestEntry.key;
   const mode = latestEntry.mode;
 
-  // 1. Spam de h/j/k/l (4 seguidas idénticas en NORMAL)
   if (mode === 'NORMAL' && ['h', 'j', 'k', 'l'].includes(key)) {
     let streak = 0;
     for (let i = history.length - 1; i >= 0; i--) {
@@ -41,14 +79,13 @@ export function analyzeKeystroke(history, latestEntry) {
       return {
         code: 'hjkl_spam',
         severity: 'warn',
-        title: `¡${streak}× "${key}" seguidas!`,
-        tip: DIRECTION_TIPS[key],
+        title: C.spamTitle(streak, key),
+        tip: tips[key],
         category: key === 'j' || key === 'k' ? 'navigation' : 'words',
       };
     }
   }
 
-  // 2. Spam de x (4 seguidas en NORMAL)
   if (mode === 'NORMAL' && key === 'x') {
     let streak = 0;
     for (let i = history.length - 1; i >= 0; i--) {
@@ -59,14 +96,13 @@ export function analyzeKeystroke(history, latestEntry) {
       return {
         code: 'x_spam',
         severity: 'warn',
-        title: `¡${streak}× "x" seguidas!`,
-        tip: 'Mejor borrar de un golpe: prueba `dw`, `d$`, `dt<letra>` o `dd` para la línea entera.',
+        title: C.spamTitle(streak, 'x'),
+        tip: C.xTip,
         category: 'operators',
       };
     }
   }
 
-  // 3. Spam de Backspace en INSERT
   if (mode === 'INSERT' && key === 'Backspace') {
     let streak = 0;
     for (let i = history.length - 1; i >= 0; i--) {
@@ -77,14 +113,13 @@ export function analyzeKeystroke(history, latestEntry) {
       return {
         code: 'backspace_spam',
         severity: 'info',
-        title: 'Demasiado Backspace',
-        tip: 'En lugar de borrar letra a letra, pulsa `Esc` y usa `cw`, `ci"` o `dd` para editar más rápido.',
+        title: C.bsTitle,
+        tip: C.bsTip,
         category: 'editing',
       };
     }
   }
 
-  // 4. Alternar i/Esc sin escribir nada repetidamente (mode thrash)
   if (key === 'Escape' && history.length >= 6) {
     const tail = history.slice(-6);
     const enterKeys = new Set(['i', 'a', 'I', 'A', 'o', 'O']);
@@ -102,8 +137,8 @@ export function analyzeKeystroke(history, latestEntry) {
       return {
         code: 'mode_thrash',
         severity: 'info',
-        title: 'Entrando y saliendo de INSERT',
-        tip: 'Planifica el movimiento en NORMAL antes de pulsar `i`/`a`. Ahí es donde ganas velocidad.',
+        title: C.thrashTitle,
+        tip: C.thrashTip,
         category: 'editing',
       };
     }
@@ -115,26 +150,26 @@ export function analyzeKeystroke(history, latestEntry) {
 /**
  * Evalúa el resultado de un nivel completado comparando pulsaciones con el Par.
  */
-export function evaluateAttempt({ keystrokes, par, warnings = [] }) {
+export function evaluateAttempt({ keystrokes, par, warnings = [] }, lang = 'es') {
+  const C = COACH_TEXT[lang] || COACH_TEXT.es;
   const safePar = Math.max(1, Number(par) || 1);
   const keys = Math.max(1, Number(keystrokes) || 0);
   const delta = keys - safePar;
 
   let stars = 1;
-  let rankLabel = 'Completado';
+  let rankLabel = C.rankOk;
   let rankBadge = 'OK';
 
   if (keys <= safePar) {
     stars = 3;
-    rankLabel = 'Maestro del Par';
+    rankLabel = C.rankPar;
     rankBadge = 'PAR!';
   } else if (keys <= Math.ceil(safePar * 1.45) + 2) {
     stars = 2;
-    rankLabel = 'Buen flujo';
-    rankBadge = 'BIEN';
+    rankLabel = C.rankGood;
+    rankBadge = C.badgeGood;
   }
 
-  // Consejos únicos
   const seen = new Set();
   const uniqueWarnings = [];
   for (const w of warnings) {

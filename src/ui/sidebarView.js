@@ -1,8 +1,9 @@
 /**
- * Barra lateral del Dojo: emblema pixel-art, rango/cinturón, pestañas y 7 mundos.
+ * Barra lateral del Dojo: emblema pixel-art, rango/cinturón, pestañas y 7 mundos (ES/EN).
  */
 
 import { WORLDS } from '../content/campaign.js';
+import { localizeLevel, localizeWorld, t } from '../i18n/i18n.js';
 import { beltIconSvg, pixelLogoSvg, starSvg } from './pixelArt.js';
 
 function escapeHtml(str) {
@@ -13,6 +14,7 @@ function escapeHtml(str) {
 }
 
 export function renderSidebar(container, {
+  lang = 'es',
   mode,
   levels,
   customLevels,
@@ -25,31 +27,35 @@ export function renderSidebar(container, {
   onToggleWorld,
   onCloseDrawer,
 }) {
-  const worldsHtml = WORLDS.map((world) => {
-    const worldLevels = levels.filter((l) => l.worldId === world.id);
+  const rankWorld = localizeWorld(rank.world, lang);
+
+  const worldsHtml = WORLDS.map((rawWorld) => {
+    const world = localizeWorld(rawWorld, lang);
+    const worldLevels = levels.filter((l) => l.worldId === rawWorld.id);
     const earned = worldLevels.reduce(
       (sum, lvl) => sum + (progress.completedLevels[lvl.id]?.stars || 0),
       0
     );
     const max = worldLevels.length * 3;
-    const isExpanded = expandedWorlds.has(world.id);
+    const isExpanded = expandedWorlds.has(rawWorld.id);
 
     const itemsHtml = worldLevels
-      .map((lvl, idx) => {
-        const rec = progress.completedLevels[lvl.id];
+      .map((rawLvl, idx) => {
+        const lvl = localizeLevel(rawLvl, lang);
+        const rec = progress.completedLevels[rawLvl.id];
         const stars = rec?.stars || 0;
-        const active = mode === 'campaign' && lvl.id === activeLevelId;
+        const active = mode === 'campaign' && rawLvl.id === activeLevelId;
         const starsHtml = [1, 2, 3].map((n) => starSvg(n <= stars, 11)).join('');
         return `
           <button
             class="level-item ${active ? 'is-active' : ''} ${rec ? 'is-done' : ''}"
-            data-level-id="${escapeHtml(lvl.id)}"
+            data-level-id="${escapeHtml(rawLvl.id)}"
             type="button"
           >
             <span class="level-num">${idx + 1}</span>
             <span class="level-meta">
               <span class="level-name">${escapeHtml(lvl.title)}</span>
-              <span class="level-par">PAR ${lvl.par}</span>
+              <span class="level-par">PAR ${rawLvl.par}</span>
             </span>
             <span class="level-stars">${starsHtml}</span>
           </button>
@@ -59,8 +65,8 @@ export function renderSidebar(container, {
 
     return `
       <div class="world-group ${isExpanded ? 'is-open' : ''}">
-        <button class="world-header" data-world-id="${world.id}" type="button">
-          <span class="world-belt">${beltIconSvg(world.beltColor, world.accentColor, 22)}</span>
+        <button class="world-header" data-world-id="${rawWorld.id}" type="button">
+          <span class="world-belt">${beltIconSvg(rawWorld.beltColor, rawWorld.accentColor, 22)}</span>
           <span class="world-info">
             <span class="world-name">${escapeHtml(world.name)}</span>
             <span class="world-sub">${escapeHtml(world.subtitle)}</span>
@@ -80,8 +86,8 @@ export function renderSidebar(container, {
           <div class="world-header static-header">
             <span class="world-belt">${beltIconSvg('#e54b3c', '#7d2118', 22)}</span>
             <span class="world-info">
-              <span class="world-name">Niveles Propios</span>
-              <span class="world-sub">Importados en JSON</span>
+              <span class="world-name">${escapeHtml(t(lang, 'customLevelsName'))}</span>
+              <span class="world-sub">${escapeHtml(t(lang, 'customLevelsSub'))}</span>
             </span>
             <span class="world-score">${customLevels.length}</span>
           </div>
@@ -114,15 +120,15 @@ export function renderSidebar(container, {
         ${pixelLogoSvg()}
         <div class="brand-text">
           <h1 class="brand-title">VIM<span>DOJO</span></h1>
-          <span class="brand-tag">16-BIT NEO-DOJO</span>
+          <span class="brand-tag">${escapeHtml(t(lang, 'brandTag'))}</span>
         </div>
-        <button class="mobile-close-btn" id="btn-close-drawer" type="button" aria-label="Cerrar menú">✕</button>
+        <button class="mobile-close-btn" id="btn-close-drawer" type="button" aria-label="${escapeHtml(t(lang, 'closeMenu'))}">✕</button>
       </div>
       <div class="rank-box">
         <div class="rank-top">
           <span class="rank-belt">
             ${beltIconSvg(rank.world.beltColor, rank.world.accentColor, 20)}
-            <strong>${escapeHtml(rank.world.name)}</strong>
+            <strong>${escapeHtml(rankWorld.name)}</strong>
           </span>
           <span class="rank-stars">${rank.totalStars}/${rank.maxStars} ${starSvg(true, 12)}</span>
         </div>
@@ -132,10 +138,10 @@ export function renderSidebar(container, {
       </div>
     </div>
 
-    <nav class="mode-tabs" aria-label="Modos de juego">
-      <button class="mode-tab ${mode === 'campaign' ? 'is-active' : ''}" data-mode="campaign" type="button">Campaña</button>
-      <button class="mode-tab ${mode === 'drills' ? 'is-active' : ''}" data-mode="drills" type="button">Drills</button>
-      <button class="mode-tab ${mode === 'sandbox' ? 'is-active' : ''}" data-mode="sandbox" type="button">Sandbox</button>
+    <nav class="mode-tabs" aria-label="Game modes">
+      <button class="mode-tab ${mode === 'campaign' ? 'is-active' : ''}" data-mode="campaign" type="button">${escapeHtml(t(lang, 'tabCampaign'))}</button>
+      <button class="mode-tab ${mode === 'drills' ? 'is-active' : ''}" data-mode="drills" type="button">${escapeHtml(t(lang, 'tabDrills'))}</button>
+      <button class="mode-tab ${mode === 'sandbox' ? 'is-active' : ''}" data-mode="sandbox" type="button">${escapeHtml(t(lang, 'tabSandbox'))}</button>
     </nav>
 
     <div class="worlds-scroll">

@@ -4,6 +4,7 @@
  */
 
 import { comparePos } from '../engine/motions.js';
+import { t } from '../i18n/i18n.js';
 
 const KEYWORDS = new Set([
   'const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while',
@@ -115,6 +116,7 @@ function findSearchMatches(lines, query) {
 }
 
 export function renderEditor(container, {
+  lang = 'es',
   state,
   level,
   checkpointIndex = 0,
@@ -196,14 +198,14 @@ export function renderEditor(container, {
       : `-- ${state.mode.replace('_', ' ')} --`;
 
   const statusExtra = almostDone
-    ? `<span class="status-esc-pill">¡TEXTO LISTO! PULSA Esc</span>`
+    ? `<span class="status-esc-pill">${escapeHtml(t(lang, 'statusEscPill'))}</span>`
     : state.lastEvent?.description
     ? `<span class="status-event">${escapeHtml(state.lastEvent.description)}</span>`
     : '';
 
   const targetHint =
     level?.goal?.type === 'checkpoints'
-      ? `<span class="status-meta">SELLOS ${Math.min(checkpointIndex, targets.length)}/${targets.length}</span>`
+      ? `<span class="status-meta">${escapeHtml(t(lang, 'statusSeals', { done: Math.min(checkpointIndex, targets.length), total: targets.length }))}</span>`
       : `<span class="status-meta">${escapeHtml(level?.filename || 'sandbox.vim')}</span>`;
 
   container.innerHTML = `
@@ -222,7 +224,7 @@ export function renderEditor(container, {
 /**
  * Panel paralelo/inferior de Objetivo + Diff línea a línea para niveles tipo 'text'.
  */
-export function renderGoalPanel(container, { level, state, almostDone = false }) {
+export function renderGoalPanel(container, { lang = 'es', level, state, almostDone = false }) {
   if (!level?.goal || level.goal.type !== 'text') {
     container.innerHTML = '';
     container.classList.add('hidden');
@@ -241,7 +243,7 @@ export function renderGoalPanel(container, { level, state, almostDone = false })
     const tokens = tokenizeLine(expLine, language);
     let rendered = '';
     if (expLine.length === 0) {
-      rendered = '<span class="tok-comment">(línea vacía)</span>';
+      rendered = `<span class="tok-comment">${escapeHtml(t(lang, 'emptyLine'))}</span>`;
     } else {
       for (let c = 0; c < expLine.length; c++) {
         const ch = expLine[c] === ' ' ? '&nbsp;' : escapeHtml(expLine[c]);
@@ -263,18 +265,18 @@ export function renderGoalPanel(container, { level, state, almostDone = false })
       <div class="diff-line is-diff">
         <span class="diff-badge">++</span>
         <span class="diff-gutter">!</span>
-        <span class="diff-code tok-comment">Sobran ${state.lines.length - expected.length} línea(s) al final</span>
+        <span class="diff-code tok-comment">${escapeHtml(t(lang, 'extraLines', { count: state.lines.length - expected.length }))}</span>
       </div>
     `;
   }
 
   container.innerHTML = `
     <div class="goal-header">
-      <span class="goal-title">OBJETIVO FINAL</span>
+      <span class="goal-title">${escapeHtml(t(lang, 'goalHeaderTitle'))}</span>
       ${
         almostDone
-          ? `<span class="goal-alert">¡EXACTO! Pulsa <kbd class="keycap mini">Esc</kbd> para completar</span>`
-          : `<span class="goal-sub">Iguala cada línea en modo NORMAL</span>`
+          ? `<span class="goal-alert">${t(lang, 'goalHeaderAlert')}</span>`
+          : `<span class="goal-sub">${escapeHtml(t(lang, 'goalHeaderSub'))}</span>`
       }
     </div>
     <div class="goal-lines">${rows}</div>

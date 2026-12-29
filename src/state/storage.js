@@ -19,6 +19,7 @@ const DEFAULT_PROGRESS = {
     strictMode: true,
     showKeyboard: true,
     soundEnabled: true,
+    lang: null,
   },
   customLevels: [],
 };
@@ -41,6 +42,7 @@ function mergeDefaults(raw) {
       strictMode: raw.settings?.strictMode ?? true,
       showKeyboard: raw.settings?.showKeyboard ?? true,
       soundEnabled: raw.settings?.soundEnabled ?? true,
+      lang: raw.settings?.lang === 'es' || raw.settings?.lang === 'en' ? raw.settings.lang : null,
     },
     customLevels: Array.isArray(raw.customLevels) ? raw.customLevels : [],
   };
