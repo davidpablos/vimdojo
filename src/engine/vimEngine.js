@@ -29,7 +29,7 @@ const IGNORED_KEYS = new Set([
 
 const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const OPERATORS = new Set(['d', 'c', 'y', '>', '<']);
-const SIMPLE_MOTIONS = new Set(['h', 'j', 'k', 'l', 'w', 'W', 'b', 'B', 'e', 'E', '0', '^', '$', 'G', '{', '}', '%']);
+const SIMPLE_MOTIONS = new Set(['h', 'j', 'k', 'l', 'w', 'W', 'b', 'B', 'e', 'E', '0', '^', '_', '$', 'G', '{', '}', '%']);
 const CHAR_MOTIONS = new Set(['f', 'F', 't', 'T']);
 const TEXT_OBJECT_TARGETS = new Set(['w', 'W', '"', "'", '`', '(', ')', 'b', '[', ']', '{', '}', 'B', 't']);
 

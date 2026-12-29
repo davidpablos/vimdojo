@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyKey, applySequence, createState } from '../src/engine/vimEngine.js';
+import { normalizeKeyboardEvent } from '../src/engine/keyboard.js';
 
 test('movimientos básicos h j k l y fronteras 0 ^ $ gg G', () => {
   const s = createState({
@@ -160,4 +161,43 @@ test('bloqueo de flechas en modo estricto', () => {
 
   const allowed = applyKey(s, 'ArrowRight', { strictMode: false });
   assert.deepEqual(allowed.cursor, { row: 0, col: 1 });
+});
+
+test('movimiento _ (igual que ^, con conteo y operador)', () => {
+  const s = createState({
+    lines: ['  uno', '    dos', '  tres'],
+    cursor: { row: 0, col: 4 },
+  });
+  assert.deepEqual(applyKey(s, '_').cursor, { row: 0, col: 2 });
+  assert.deepEqual(applySequence(s, ['2', '_']).cursor, { row: 1, col: 4 });
+  assert.deepEqual(applySequence(s, ['d', '_']).lines, ['    dos', '  tres']);
+});
+
+test('normalizeKeyboardEvent resuelve dead keys ES/Intl y AltGr', () => {
+  assert.deepEqual(
+    normalizeKeyboardEvent({ key: 'Dead', code: 'BracketLeft', shiftKey: true }, 'NORMAL'),
+    { key: '^', fromDeadKey: true }
+  );
+  assert.deepEqual(
+    normalizeKeyboardEvent({ key: 'Dead', code: 'Digit6', shiftKey: true }, 'NORMAL'),
+    { key: '^', fromDeadKey: true }
+  );
+  assert.deepEqual(
+    normalizeKeyboardEvent({ key: 'Dead', code: 'Digit4', altKey: true, ctrlKey: true }, 'NORMAL'),
+    { key: '~', fromDeadKey: true }
+  );
+  assert.deepEqual(
+    normalizeKeyboardEvent({ key: 'Dead', code: 'Backquote', shiftKey: true }, 'NORMAL'),
+    { key: '~', fromDeadKey: true }
+  );
+  // AltGr emulado como Ctrl+Alt para { en teclado español
+  assert.deepEqual(
+    normalizeKeyboardEvent({ key: '{', code: 'Quote', ctrlKey: true, altKey: true }, 'NORMAL'),
+    { key: '{', fromDeadKey: false }
+  );
+  // En INSERT no intercepta teclas muertas (para poder escribir tildes á, é, etc.)
+  assert.equal(
+    normalizeKeyboardEvent({ key: 'Dead', code: 'BracketLeft', shiftKey: true }, 'INSERT'),
+    null
+  );
 });

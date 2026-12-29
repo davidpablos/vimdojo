@@ -4,6 +4,7 @@
  */
 
 import { applyKey, createState } from './engine/vimEngine.js';
+import { normalizeKeyboardEvent } from './engine/keyboard.js';
 import { parseGrammar } from './engine/grammar.js';
 import { analyzeKeystroke, evaluateAttempt } from './engine/coach.js';
 import { checkGoal, LEVELS, WORLDS } from './content/campaign.js';
@@ -76,6 +77,7 @@ const app = {
   mobileDrawerOpen: false,
   mobileBannerDismissed: false,
   kbShift: false,
+  lastDeadKeyTs: 0,
 };
 
 const dom = {
@@ -508,16 +510,7 @@ function triggerCoachWarning(warning) {
   }, 4500);
 }
 
-function normalizeKeyboardEvent(e) {
-  if (e.isComposing || e.key === 'Dead') return null;
-  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock'].includes(e.key)) {
-    return null;
-  }
-  if (e.ctrlKey && e.key.toLowerCase() === 'r') return 'Ctrl+r';
-  if (e.ctrlKey && e.key === '[') return 'Escape';
-  if (e.ctrlKey || e.metaKey) return null;
-  return e.key;
-}
+
 
 function processVimKey(key) {
   const lang = getLang();
@@ -610,10 +603,25 @@ function handleGlobalKeyDown(e) {
     return;
   }
 
-  const key = normalizeKeyboardEvent(e);
-  if (!key) return;
+  const normalized = normalizeKeyboardEvent(e, app.vimState.mode);
+  if (!normalized) return;
 
-  if (
+  const { key, fromDeadKey } = normalized;
+
+  if (fromDeadKey) {
+    app.lastDeadKeyTs = Date.now();
+    e.preventDefault();
+  } else if (
+    key === ' ' &&
+    app.vimState.mode !== 'INSERT' &&
+    app.vimState.mode !== 'SEARCH' &&
+    Date.now() - app.lastDeadKeyTs < 800
+  ) {
+    // Absorbe el Espacio de costumbre tras pulsar Shift+^ o AltGr+4 en teclado ES
+    app.lastDeadKeyTs = 0;
+    e.preventDefault();
+    return;
+  } else if (
     [' ', '/', "'", 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Ctrl+r'].includes(key)
   ) {
     e.preventDefault();

@@ -35,7 +35,7 @@ export const LEVELS_EN = {
     brief: 'Jump to the end ($), then the first non-blank character (^), and finally column zero (0).',
     hints: [
       '$ jumps to the last character of the line.',
-      '^ jumps to the first real character, skipping indentation.',
+      '^ (or _ on non-US keyboards) jumps to the first real character, skipping indentation.',
       '0 always jumps to column 0.',
     ],
     explanation: 'Three instant jumps instead of walking with h and l.',

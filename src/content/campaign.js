@@ -153,7 +153,7 @@ export const LEVELS = [
     brief: 'Salta al final ($), luego al primer carácter no vacío (^) y por último a la columna cero (0).',
     hints: [
       '$ salta al último carácter de la línea.',
-      '^ salta al primer carácter real ignorando la sangría.',
+      '^ (o _ en teclado español) salta al primer carácter real ignorando la sangría.',
       '0 salta siempre a la columna 0.',
     ],
     initialLines: [

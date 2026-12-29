@@ -314,6 +314,15 @@ export function resolveMotion(lines, cursor, motionKey, count = 1, extra = {}) {
         linewise: false,
         found: true,
       };
+    case '_': {
+      const row = clampRow(lines, cur.row + n - 1);
+      return {
+        target: { row, col: firstNonBlank(lines[row]) },
+        inclusive: true,
+        linewise: forOperator,
+        found: true,
+      };
+    }
     case '$': {
       const col = maxNormalCol(curLine);
       return { target: { row: cur.row, col }, inclusive: true, linewise: false, found: true };
