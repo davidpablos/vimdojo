@@ -23,6 +23,7 @@ export function renderSidebar(container, {
   onSelectMode,
   onSelectLevel,
   onToggleWorld,
+  onCloseDrawer,
 }) {
   const worldsHtml = WORLDS.map((world) => {
     const worldLevels = levels.filter((l) => l.worldId === world.id);
@@ -115,6 +116,7 @@ export function renderSidebar(container, {
           <h1 class="brand-title">VIM<span>DOJO</span></h1>
           <span class="brand-tag">16-BIT NEO-DOJO</span>
         </div>
+        <button class="mobile-close-btn" id="btn-close-drawer" type="button" aria-label="Cerrar menú">✕</button>
       </div>
       <div class="rank-box">
         <div class="rank-top">
@@ -152,5 +154,9 @@ export function renderSidebar(container, {
 
   container.querySelectorAll('.level-item[data-level-id]').forEach((btn) => {
     btn.addEventListener('click', () => onSelectLevel(btn.dataset.levelId));
+  });
+
+  container.querySelector('#btn-close-drawer')?.addEventListener('click', () => {
+    if (onCloseDrawer) onCloseDrawer();
   });
 }

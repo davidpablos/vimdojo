@@ -1359,10 +1359,19 @@ body {
   background: #28211c;
   border-color: #463a31;
   border-bottom-color: #171310;
+  cursor: pointer;
+  touch-action: manipulation;
+  font-family: var(--font-pixel);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.kb-key.kb-wide { min-width: 72px; }
-.kb-key.kb-xwide { min-width: 210px; }
+.kb-key:hover {
+  color: var(--text-washi);
+  background: #332a23;
+}
+
+.kb-key.kb-wide { min-width: 68px; }
+.kb-key.kb-xwide { min-width: 170px; }
 
 .kb-key.is-taught {
   color: var(--text-washi);
@@ -1371,7 +1380,14 @@ body {
   border-top-color: var(--gold);
 }
 
-.kb-key.is-pressed {
+.kb-key.is-shift-on {
+  color: #14110f;
+  background: var(--gold);
+  border-color: #ffe399 var(--gold-dark) var(--gold-dark) #ffe399;
+}
+
+.kb-key.is-pressed,
+.kb-key:active {
   transform: translateY(3px);
   border-bottom-width: 2px;
   background: var(--torii);
@@ -1733,35 +1749,302 @@ body {
 .inline-msg.is-ok { color: var(--jade); }
 .inline-msg.is-err { color: var(--torii-hi); }
 
+/* Elementos solo visibles en móvil / tablet */
+.mobile-menu-btn,
+.mobile-close-btn,
+.mobile-pc-banner,
+.sidebar-backdrop {
+  display: none;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .app-shell {
     grid-template-columns: 1fr;
   }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 8, 7, 0.78);
+    z-index: 940;
+  }
+
   .sidebar {
-    position: static;
-    height: auto;
-    border-right: 0;
-    border-bottom: 3px solid var(--border-mid);
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 295px;
+    max-width: 86vw;
+    height: 100dvh;
+    z-index: 950;
+    transform: translateX(-105%);
+    transition: transform 150ms steps(4);
+    border-right: 3px solid var(--border-hi);
+    border-bottom: 0;
+    box-shadow: 6px 0 0 rgba(9, 7, 6, 0.75);
   }
+
+  .sidebar.is-open {
+    transform: translateX(0);
+  }
+
   .worlds-scroll {
-    max-height: 220px;
+    max-height: none;
   }
+
+  .mobile-menu-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-pixel);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--text-washi);
+    background: var(--torii);
+    border: 2px solid var(--torii-hi) var(--torii-dark) var(--torii-dark) var(--torii-hi);
+    border-bottom-width: 4px;
+    padding: 4px 9px;
+    cursor: pointer;
+    box-shadow: var(--shadow-hard-sm);
+  }
+
+  .mobile-menu-btn .dojo-logo-icon {
+    width: 18px;
+    height: 18px;
+    filter: none;
+  }
+
+  .mobile-close-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    width: 30px;
+    height: 30px;
+    font-family: var(--font-pixel);
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--text-washi);
+    background: var(--bg-panel);
+    border: 2px solid var(--border-mid);
+    border-bottom-width: 4px;
+    cursor: pointer;
+  }
+
+  .mobile-pc-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #221c15;
+    border: 2px solid var(--gold-dark);
+    border-left: 5px solid var(--gold);
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--text-cedar);
+    box-shadow: var(--shadow-hard-sm);
+  }
+
+  .mobile-pc-banner.is-dismissed {
+    display: none;
+  }
+
+  .mobile-banner-text strong {
+    color: var(--gold);
+  }
+
+  .mobile-banner-close {
+    appearance: none;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    font-family: var(--font-pixel);
+    font-size: 14px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--text-cedar);
+    background: var(--bg-code);
+    border: 1px solid var(--border-mid);
+    cursor: pointer;
+  }
+
   .cheat-grid {
     grid-template-columns: 1fr;
   }
-  .kb-key {
-    min-width: 24px;
-    height: 26px;
-    font-size: 9px;
-  }
-  .kb-key.kb-xwide { min-width: 110px; }
-  .kb-key.kb-wide { min-width: 48px; }
   .cat-stat-row {
     grid-template-columns: 100px 1fr;
   }
   .cat-nums {
     grid-column: 1 / -1;
     text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .main-stage {
+    padding: 10px 10px 22px;
+    gap: 10px;
+  }
+
+  .topbar {
+    gap: 8px;
+  }
+
+  .topbar-controls {
+    gap: 4px;
+  }
+
+  .toggle-btn {
+    font-size: 9.5px;
+    padding: 4px 7px;
+  }
+
+  .mission-card {
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .mission-title {
+    font-size: 15px;
+  }
+
+  .mission-brief {
+    font-size: 12px;
+  }
+
+  .mission-side {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .teaches-group {
+    justify-content: flex-start;
+  }
+
+  .editor-code {
+    font-size: 13.5px;
+    padding: 12px 0;
+    min-height: 108px;
+  }
+
+  .gutter {
+    width: 32px;
+    padding-right: 8px;
+    font-size: 11px;
+  }
+
+  .editor-statusline {
+    font-size: 11px;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+
+  .hud-top-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .grammar-slots {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .slot-plus {
+    display: none;
+  }
+
+  .grammar-slot {
+    padding: 5px 6px;
+    min-width: 0;
+  }
+
+  .par-meter {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 6px 12px;
+  }
+
+  .par-value {
+    font-size: 17px;
+  }
+
+  .sensei-avatar {
+    width: 52px;
+    height: 52px;
+  }
+
+  .sensei-sprite {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sensei-text {
+    font-size: 11.5px;
+  }
+
+  .kb-chassis {
+    padding: 6px;
+    width: 100%;
+    gap: 4px;
+  }
+
+  .kb-row {
+    width: 100%;
+    gap: 3px;
+  }
+
+  .kb-key {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 36px;
+    font-size: 11px;
+    padding: 0;
+    border-bottom-width: 4px;
+  }
+
+  .kb-key.kb-wide {
+    flex: 1.6 1 0;
+    min-width: 0;
+    font-size: 10px;
+  }
+
+  .kb-key.kb-xwide {
+    flex: 3.1 1 0;
+    min-width: 0;
+    font-size: 10px;
+  }
+
+  .victory-stats {
+    gap: 5px;
+  }
+
+  .stat-val {
+    font-size: 17px;
+  }
+
+  .stat-val.small {
+    font-size: 11px;
+  }
+
+  .hanko-stamp {
+    width: 58px;
+    height: 58px;
+    top: 12px;
+    right: 12px;
+  }
+
+  .victory-top {
+    padding-right: 64px;
   }
 }

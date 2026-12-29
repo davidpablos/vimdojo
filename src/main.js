@@ -22,7 +22,7 @@ import { renderEditor, renderGoalPanel } from './ui/editorView.js';
 import { formatKeyLabel, renderGrammarHud } from './ui/grammarHud.js';
 import { renderKeyboardMap } from './ui/keyboardMap.js';
 import { renderCheatSheetModal, renderStatsModal, renderVictoryModal } from './ui/modals.js';
-import { shurikenSvg } from './ui/pixelArt.js';
+import { pixelLogoSvg, shurikenSvg } from './ui/pixelArt.js';
 import { renderSidebar } from './ui/sidebarView.js';
 import { playSound } from './ui/sound.js';
 
@@ -72,11 +72,16 @@ const app = {
   hintVisible: false,
   activeModal: null, // null | 'victory' | 'cheatsheet' | 'stats'
   lastVictoryResult: null,
+  mobileDrawerOpen: false,
+  mobileBannerDismissed: false,
+  kbShift: false,
 };
 
 const dom = {
   sidebar: document.getElementById('sidebar'),
+  sidebarBackdrop: document.getElementById('sidebar-backdrop'),
   topbar: document.getElementById('topbar'),
+  mobileBanner: document.getElementById('mobile-banner'),
   missionCard: document.getElementById('mission-card'),
   editorContainer: document.getElementById('editor-container'),
   goalContainer: document.getElementById('goal-container'),
@@ -117,8 +122,15 @@ function loadLevel(level) {
   renderAll();
 }
 
+function setMobileDrawer(open) {
+  app.mobileDrawerOpen = open;
+  dom.sidebar.classList.toggle('is-open', open);
+  dom.sidebarBackdrop?.classList.toggle('hidden', !open);
+}
+
 function selectMode(newMode) {
   app.mode = newMode;
+  setMobileDrawer(false);
   if (newMode === 'sandbox') {
     loadLevel(SANDBOX_LEVEL);
     return;
@@ -139,6 +151,7 @@ function selectLevel(levelId) {
   if (!lvl) return;
   app.mode = 'campaign';
   app.activeLevelId = lvl.id;
+  setMobileDrawer(false);
   loadLevel(lvl);
 }
 
@@ -184,6 +197,10 @@ function renderTopbar() {
 
   dom.topbar.innerHTML = `
     <div class="topbar-left">
+      <button class="mobile-menu-btn" id="btn-open-drawer" type="button" aria-label="Abrir niveles">
+        ${pixelLogoSvg()}
+        <span>☰ DOJO</span>
+      </button>
       <span class="topbar-badge">${shurikenSvg(12)} ${escapeHtml(modeTitle)}</span>
       ${drillBar}
     </div>
@@ -198,6 +215,7 @@ function renderTopbar() {
     </div>
   `;
 
+  dom.topbar.querySelector('#btn-open-drawer')?.addEventListener('click', () => setMobileDrawer(true));
   dom.topbar.querySelector('#btn-rel')?.addEventListener('click', () => {
     app.progress.settings.relativeNumbers = !app.progress.settings.relativeNumbers;
     saveProgress(app.progress);
@@ -270,9 +288,32 @@ function renderMissionCard() {
   });
 }
 
+function renderMobileBanner() {
+  if (!dom.mobileBanner) return;
+  if (app.mobileBannerDismissed) {
+    dom.mobileBanner.innerHTML = '';
+    dom.mobileBanner.classList.add('is-dismissed');
+    return;
+  }
+  dom.mobileBanner.classList.remove('is-dismissed');
+  dom.mobileBanner.innerHTML = `
+    <span class="mobile-banner-text">
+      <strong>VimDojo brilla en PC</strong> con teclado físico — pero puedes probarlo ahora tocando las teclas abajo.
+    </span>
+    <button class="mobile-banner-close" id="btn-dismiss-banner" type="button" aria-label="Ocultar aviso">×</button>
+  `;
+  dom.mobileBanner.querySelector('#btn-dismiss-banner')?.addEventListener('click', () => {
+    app.mobileBannerDismissed = true;
+    renderMobileBanner();
+  });
+}
+
 function renderAll() {
   const rank = computeBeltRank(app.progress, LEVELS.length);
   const grammar = parseGrammar(app.vimState);
+
+  dom.sidebar.classList.toggle('is-open', app.mobileDrawerOpen);
+  dom.sidebarBackdrop?.classList.toggle('hidden', !app.mobileDrawerOpen);
 
   renderSidebar(dom.sidebar, {
     mode: app.mode,
@@ -289,9 +330,11 @@ function renderAll() {
       else app.expandedWorlds.add(worldId);
       renderAll();
     },
+    onCloseDrawer: () => setMobileDrawer(false),
   });
 
   renderTopbar();
+  renderMobileBanner();
   renderMissionCard();
 
   renderEditor(dom.editorContainer, {
@@ -322,6 +365,18 @@ function renderAll() {
     teaches: app.currentLevel.teaches || [],
     visible: app.progress.settings.showKeyboard,
     lastKey: app.lastKeyFlash,
+    shiftActive: app.kbShift,
+    onToggleShift: () => {
+      app.kbShift = !app.kbShift;
+      renderAll();
+    },
+    onPressKey: (sendKey) => {
+      if (app.activeModal) return;
+      if (app.kbShift && sendKey.length === 1) {
+        app.kbShift = false;
+      }
+      processVimKey(sendKey);
+    },
   });
 }
 
@@ -404,46 +459,7 @@ function normalizeKeyboardEvent(e) {
   return e.key;
 }
 
-function handleGlobalKeyDown(e) {
-  // No interceptar teclas dentro de inputs/textareas
-  const tag = e.target?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) {
-    if (e.key === 'Escape' && app.activeModal) closeModal();
-    return;
-  }
-
-  // Gestión de teclas en modales abiertos
-  if (app.activeModal) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeModal();
-      return;
-    }
-    if (app.activeModal === 'victory') {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const next = getNextLevel();
-        if (app.mode === 'drills') startNewDrill();
-        else if (next) selectLevel(next.id);
-        else closeModal();
-      } else if (e.key === 'r' || e.key === 'R') {
-        e.preventDefault();
-        loadLevel(app.currentLevel);
-      }
-    }
-    return;
-  }
-
-  const key = normalizeKeyboardEvent(e);
-  if (!key) return;
-
-  // Evitar scroll/búsqueda rápida/recarga del navegador
-  if (
-    [' ', '/', "'", 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Ctrl+r'].includes(key)
-  ) {
-    e.preventDefault();
-  }
-
+function processVimKey(key) {
   app.vimState = applyKey(app.vimState, key, {
     strictMode: app.progress.settings.strictMode,
   });
@@ -499,5 +515,56 @@ function handleGlobalKeyDown(e) {
   renderAll();
 }
 
+function handleGlobalKeyDown(e) {
+  // No interceptar teclas dentro de inputs/textareas
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) {
+    if (e.key === 'Escape' && app.activeModal) closeModal();
+    return;
+  }
+
+  // Cerrar drawer móvil con Escape
+  if (app.mobileDrawerOpen && e.key === 'Escape' && !app.activeModal) {
+    e.preventDefault();
+    setMobileDrawer(false);
+    return;
+  }
+
+  // Gestión de teclas en modales abiertos
+  if (app.activeModal) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeModal();
+      return;
+    }
+    if (app.activeModal === 'victory') {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const next = getNextLevel();
+        if (app.mode === 'drills') startNewDrill();
+        else if (next) selectLevel(next.id);
+        else closeModal();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        loadLevel(app.currentLevel);
+      }
+    }
+    return;
+  }
+
+  const key = normalizeKeyboardEvent(e);
+  if (!key) return;
+
+  // Evitar scroll/búsqueda rápida/recarga del navegador
+  if (
+    [' ', '/', "'", 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Ctrl+r'].includes(key)
+  ) {
+    e.preventDefault();
+  }
+
+  processVimKey(key);
+}
+
+dom.sidebarBackdrop?.addEventListener('click', () => setMobileDrawer(false));
 window.addEventListener('keydown', handleGlobalKeyDown);
 loadLevel(LEVELS[0]);
