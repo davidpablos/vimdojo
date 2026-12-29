@@ -1,0 +1,503 @@
+/**
+ * Controlador principal de VimDojo.
+ * Conecta VimEngine, Gramática, Coach, Campaña, Drills, Sandbox y UI Neo-Dojo.
+ */
+
+import { applyKey, createState } from './engine/vimEngine.js';
+import { parseGrammar } from './engine/grammar.js';
+import { analyzeKeystroke, evaluateAttempt } from './engine/coach.js';
+import { checkGoal, LEVELS, WORLDS } from './content/campaign.js';
+import { DRILL_CATEGORIES, generateDrill, pickSmartCategory } from './content/drills.js';
+import {
+  addCustomLevels,
+  computeBeltRank,
+  exportProgressJson,
+  importProgressJson,
+  loadProgress,
+  recordDrillResult,
+  recordLevelResult,
+  saveProgress,
+} from './state/storage.js';
+import { renderEditor, renderGoalPanel } from './ui/editorView.js';
+import { formatKeyLabel, renderGrammarHud } from './ui/grammarHud.js';
+import { renderKeyboardMap } from './ui/keyboardMap.js';
+import { renderCheatSheetModal, renderStatsModal, renderVictoryModal } from './ui/modals.js';
+import { shurikenSvg } from './ui/pixelArt.js';
+import { renderSidebar } from './ui/sidebarView.js';
+import { playSound } from './ui/sound.js';
+
+const SANDBOX_LEVEL = {
+  id: 'sandbox',
+  worldId: 'sandbox',
+  title: 'Sandbox Libre',
+  category: 'editing',
+  language: 'js',
+  filename: 'sandbox.js',
+  teaches: ['i', 'w', 'd', 'c', 'v', '/'],
+  brief: 'Practica sin límites ni puntuación. Prueba combos como ci", dd, yy, p, ., Vj> o *cw…',
+  hints: ['Pulsa ? o el botón Chuleta para ver los comandos soportados.'],
+  initialLines: [
+    '// Bienvenido al Sandbox de VimDojo',
+    'function entrenar(tecnica) {',
+    '  const mensaje = "Domina la gramática de Vim";',
+    '  const pasos = ["motion", "operator", "text-object"];',
+    '  return { tecnica, mensaje, pasos };',
+    '}',
+    '',
+    '// Prueba: ci"  |  da[  |  %  |  ddp  |  Vj>  |  *cw',
+    'const nivel = "blanco";',
+    'const meta  = "blanco";',
+  ],
+  initialCursor: { row: 0, col: 0 },
+  goal: null,
+  optimalSolution: { keys: [], display: 'Libre', explanation: '' },
+  par: 0,
+};
+
+const app = {
+  progress: loadProgress(),
+  mode: 'campaign', // 'campaign' | 'drills' | 'sandbox'
+  activeLevelId: LEVELS[0].id,
+  activeDrillCategory: 'smart',
+  currentLevel: LEVELS[0],
+  vimState: null,
+  checkpointIndex: 0,
+  almostDone: false,
+  warnings: [],
+  activeCoachWarning: null,
+  coachTimer: null,
+  lastKeyFlash: '',
+  flashTimer: null,
+  expandedWorlds: new Set(['white']),
+  hintVisible: false,
+  activeModal: null, // null | 'victory' | 'cheatsheet' | 'stats'
+  lastVictoryResult: null,
+};
+
+const dom = {
+  sidebar: document.getElementById('sidebar'),
+  topbar: document.getElementById('topbar'),
+  missionCard: document.getElementById('mission-card'),
+  editorContainer: document.getElementById('editor-container'),
+  goalContainer: document.getElementById('goal-container'),
+  grammarHud: document.getElementById('grammar-hud'),
+  keyboardContainer: document.getElementById('keyboard-container'),
+  modalRoot: document.getElementById('modal-root'),
+};
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function getAllLevels() {
+  return [...LEVELS, ...app.progress.customLevels];
+}
+
+function loadLevel(level) {
+  app.currentLevel = level;
+  app.vimState = createState({
+    lines: level.initialLines,
+    cursor: level.initialCursor || { row: 0, col: 0 },
+  });
+  app.checkpointIndex = 0;
+  app.almostDone = false;
+  app.warnings = [];
+  app.activeCoachWarning = null;
+  app.hintVisible = false;
+  app.activeModal = null;
+  app.lastVictoryResult = null;
+  dom.modalRoot.innerHTML = '';
+
+  if (level.worldId && WORLDS.some((w) => w.id === level.worldId)) {
+    app.expandedWorlds.add(level.worldId);
+  }
+  renderAll();
+}
+
+function selectMode(newMode) {
+  app.mode = newMode;
+  if (newMode === 'sandbox') {
+    loadLevel(SANDBOX_LEVEL);
+    return;
+  }
+  if (newMode === 'drills') {
+    startNewDrill();
+    return;
+  }
+  const all = getAllLevels();
+  const lvl = all.find((l) => l.id === app.activeLevelId) || LEVELS[0];
+  app.activeLevelId = lvl.id;
+  loadLevel(lvl);
+}
+
+function selectLevel(levelId) {
+  const all = getAllLevels();
+  const lvl = all.find((l) => l.id === levelId);
+  if (!lvl) return;
+  app.mode = 'campaign';
+  app.activeLevelId = lvl.id;
+  loadLevel(lvl);
+}
+
+function startNewDrill(categoryOverride) {
+  if (categoryOverride) app.activeDrillCategory = categoryOverride;
+  const cat =
+    app.activeDrillCategory === 'smart'
+      ? pickSmartCategory(app.progress.drillStats)
+      : app.activeDrillCategory;
+  app.mode = 'drills';
+  loadLevel(generateDrill(cat));
+}
+
+function getNextLevel() {
+  if (app.mode !== 'campaign') return null;
+  const all = getAllLevels();
+  const idx = all.findIndex((l) => l.id === app.currentLevel.id);
+  if (idx === -1 || idx + 1 >= all.length) return null;
+  return all[idx + 1];
+}
+
+function renderTopbar() {
+  const s = app.progress.settings;
+  const modeTitle =
+    app.mode === 'sandbox'
+      ? 'SANDBOX LIBRE'
+      : app.mode === 'drills'
+      ? `DRILL · RACHA ${app.progress.drillStats.currentStreak}`
+      : 'CAMPAÑA';
+
+  const drillBar =
+    app.mode === 'drills'
+      ? `
+        <div class="drill-pills">
+          <button class="pill-btn ${app.activeDrillCategory === 'smart' ? 'is-active' : ''}" data-drill="smart" type="button">Inteligente</button>
+          ${DRILL_CATEGORIES.map(
+            (cat) =>
+              `<button class="pill-btn ${app.activeDrillCategory === cat.id ? 'is-active' : ''}" data-drill="${cat.id}" type="button">${escapeHtml(cat.name)}</button>`
+          ).join('')}
+        </div>
+      `
+      : '';
+
+  dom.topbar.innerHTML = `
+    <div class="topbar-left">
+      <span class="topbar-badge">${shurikenSvg(12)} ${escapeHtml(modeTitle)}</span>
+      ${drillBar}
+    </div>
+    <div class="topbar-controls">
+      <button class="toggle-btn ${s.relativeNumbers ? 'is-on' : ''}" id="btn-rel" type="button" title="Números de línea relativos">REL</button>
+      <button class="toggle-btn ${s.strictMode ? 'is-on' : ''}" id="btn-strict" type="button" title="Bloquear flechas en NORMAL">SIN ←↑↓→</button>
+      <button class="toggle-btn ${s.showKeyboard ? 'is-on' : ''}" id="btn-kb" type="button" title="Mostrar teclado mecánico">TECLADO</button>
+      <button class="toggle-btn ${s.soundEnabled ? 'is-on' : ''}" id="btn-sound" type="button" title="Sonido chiptune">${s.soundEnabled ? 'SFX ON' : 'SFX OFF'}</button>
+      <button class="toggle-btn action" id="btn-cheatsheet" type="button">CHULETA</button>
+      <button class="toggle-btn action" id="btn-stats" type="button">STATS</button>
+      <button class="toggle-btn action" id="btn-restart" type="button" title="Reiniciar reto">↻</button>
+    </div>
+  `;
+
+  dom.topbar.querySelector('#btn-rel')?.addEventListener('click', () => {
+    app.progress.settings.relativeNumbers = !app.progress.settings.relativeNumbers;
+    saveProgress(app.progress);
+    renderAll();
+  });
+  dom.topbar.querySelector('#btn-strict')?.addEventListener('click', () => {
+    app.progress.settings.strictMode = !app.progress.settings.strictMode;
+    saveProgress(app.progress);
+    renderAll();
+  });
+  dom.topbar.querySelector('#btn-kb')?.addEventListener('click', () => {
+    app.progress.settings.showKeyboard = !app.progress.settings.showKeyboard;
+    saveProgress(app.progress);
+    renderAll();
+  });
+  dom.topbar.querySelector('#btn-sound')?.addEventListener('click', () => {
+    app.progress.settings.soundEnabled = !app.progress.settings.soundEnabled;
+    saveProgress(app.progress);
+    renderAll();
+  });
+  dom.topbar.querySelector('#btn-cheatsheet')?.addEventListener('click', openCheatSheet);
+  dom.topbar.querySelector('#btn-stats')?.addEventListener('click', openStatsModal);
+  dom.topbar.querySelector('#btn-restart')?.addEventListener('click', () => loadLevel(app.currentLevel));
+
+  dom.topbar.querySelectorAll('.pill-btn[data-drill]').forEach((btn) => {
+    btn.addEventListener('click', () => startNewDrill(btn.dataset.drill));
+  });
+}
+
+function renderMissionCard() {
+  const lvl = app.currentLevel;
+  const teachesHtml = (lvl.teaches || [])
+    .map((k) => `<kbd class="keycap mini">${escapeHtml(formatKeyLabel(k))}</kbd>`)
+    .join('');
+
+  const hintsHtml =
+    app.hintVisible && lvl.hints?.length
+      ? `<div class="mission-hints">${lvl.hints.map((h) => `<p>• ${escapeHtml(h)}</p>`).join('')}</div>`
+      : '';
+
+  const goalTag =
+    lvl.goal?.type === 'checkpoints'
+      ? `SELLOS (${app.checkpointIndex}/${lvl.goal.targets.length})`
+      : lvl.goal?.type === 'text'
+      ? 'EDITAR CÓDIGO'
+      : 'PRÁCTICA LIBRE';
+
+  dom.missionCard.innerHTML = `
+    <div class="mission-main">
+      <div class="mission-title-row">
+        <h2 class="mission-title">${escapeHtml(lvl.title)}</h2>
+        <span class="mission-tag">${goalTag}</span>
+      </div>
+      <p class="mission-brief">${escapeHtml(lvl.brief)}</p>
+      ${hintsHtml}
+    </div>
+    <div class="mission-side">
+      <div class="teaches-group">${teachesHtml}</div>
+      ${
+        lvl.hints?.length
+          ? `<button class="arcade-btn mini secondary" id="btn-toggle-hint" type="button">${app.hintVisible ? 'Ocultar pista' : 'Ver pista'}</button>`
+          : ''
+      }
+    </div>
+  `;
+
+  dom.missionCard.querySelector('#btn-toggle-hint')?.addEventListener('click', () => {
+    app.hintVisible = !app.hintVisible;
+    renderMissionCard();
+  });
+}
+
+function renderAll() {
+  const rank = computeBeltRank(app.progress, LEVELS.length);
+  const grammar = parseGrammar(app.vimState);
+
+  renderSidebar(dom.sidebar, {
+    mode: app.mode,
+    levels: LEVELS,
+    customLevels: app.progress.customLevels,
+    activeLevelId: app.currentLevel.id,
+    progress: app.progress,
+    rank,
+    expandedWorlds: app.expandedWorlds,
+    onSelectMode: selectMode,
+    onSelectLevel: selectLevel,
+    onToggleWorld: (worldId) => {
+      if (app.expandedWorlds.has(worldId)) app.expandedWorlds.delete(worldId);
+      else app.expandedWorlds.add(worldId);
+      renderAll();
+    },
+  });
+
+  renderTopbar();
+  renderMissionCard();
+
+  renderEditor(dom.editorContainer, {
+    state: app.vimState,
+    level: app.currentLevel,
+    checkpointIndex: app.checkpointIndex,
+    almostDone: app.almostDone,
+    previewRange: grammar.previewRange,
+    relativeNumbers: app.progress.settings.relativeNumbers,
+  });
+
+  renderGoalPanel(dom.goalContainer, {
+    level: app.currentLevel,
+    state: app.vimState,
+    almostDone: app.almostDone,
+  });
+
+  renderGrammarHud(dom.grammarHud, {
+    grammar,
+    state: app.vimState,
+    coachWarning: app.activeCoachWarning,
+    almostDone: app.almostDone,
+    keystrokes: app.vimState.countKeystrokes,
+    par: app.currentLevel.par || 0,
+  });
+
+  renderKeyboardMap(dom.keyboardContainer, {
+    teaches: app.currentLevel.teaches || [],
+    visible: app.progress.settings.showKeyboard,
+    lastKey: app.lastKeyFlash,
+  });
+}
+
+function closeModal() {
+  app.activeModal = null;
+  dom.modalRoot.innerHTML = '';
+}
+
+function openCheatSheet() {
+  app.activeModal = 'cheatsheet';
+  renderCheatSheetModal(dom.modalRoot, { onClose: closeModal });
+}
+
+function openStatsModal() {
+  app.activeModal = 'stats';
+  const rank = computeBeltRank(app.progress, LEVELS.length);
+  renderStatsModal(dom.modalRoot, {
+    progress: app.progress,
+    rank,
+    onExport: () => exportProgressJson(app.progress),
+    onImportProgress: (json) => {
+      app.progress = importProgressJson(json);
+      renderAll();
+    },
+    onAddCustomLevels: (json) => {
+      const added = addCustomLevels(app.progress, json);
+      renderAll();
+      return added;
+    },
+    onResetProgress: () => {
+      localStorage.removeItem('vimdojo_v1');
+      app.progress = loadProgress();
+      app.expandedWorlds = new Set(['white']);
+      selectLevel(LEVELS[0].id);
+    },
+    onClose: closeModal,
+  });
+}
+
+function openVictoryModal(result) {
+  app.activeModal = 'victory';
+  app.lastVictoryResult = result;
+  const next = getNextLevel();
+  const userTape = app.vimState.keystrokeLog.map((e) => e.key);
+
+  renderVictoryModal(dom.modalRoot, {
+    level: app.currentLevel,
+    result,
+    isDrill: app.mode === 'drills',
+    hasNext: Boolean(next),
+    userTape,
+    onNext: () => {
+      if (app.mode === 'drills') startNewDrill();
+      else if (next) selectLevel(next.id);
+      else closeModal();
+    },
+    onRetry: () => loadLevel(app.currentLevel),
+    onClose: closeModal,
+  });
+}
+
+function triggerCoachWarning(warning) {
+  app.warnings.push(warning);
+  app.activeCoachWarning = warning;
+  clearTimeout(app.coachTimer);
+  app.coachTimer = setTimeout(() => {
+    app.activeCoachWarning = null;
+    if (!app.activeModal) renderAll();
+  }, 4500);
+}
+
+function normalizeKeyboardEvent(e) {
+  if (e.isComposing || e.key === 'Dead') return null;
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock'].includes(e.key)) {
+    return null;
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === 'r') return 'Ctrl+r';
+  if (e.ctrlKey && e.key === '[') return 'Escape';
+  if (e.ctrlKey || e.metaKey) return null; // Dejar atajos del navegador (Ctrl+T, Ctrl+L, Ctrl+W)
+  return e.key;
+}
+
+function handleGlobalKeyDown(e) {
+  // No interceptar teclas dentro de inputs/textareas
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) {
+    if (e.key === 'Escape' && app.activeModal) closeModal();
+    return;
+  }
+
+  // Gestión de teclas en modales abiertos
+  if (app.activeModal) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeModal();
+      return;
+    }
+    if (app.activeModal === 'victory') {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const next = getNextLevel();
+        if (app.mode === 'drills') startNewDrill();
+        else if (next) selectLevel(next.id);
+        else closeModal();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        loadLevel(app.currentLevel);
+      }
+    }
+    return;
+  }
+
+  const key = normalizeKeyboardEvent(e);
+  if (!key) return;
+
+  // Evitar scroll/búsqueda rápida/recarga del navegador
+  if (
+    [' ', '/', "'", 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Ctrl+r'].includes(key)
+  ) {
+    e.preventDefault();
+  }
+
+  app.vimState = applyKey(app.vimState, key, {
+    strictMode: app.progress.settings.strictMode,
+  });
+
+  // Flash de teclado mecánico
+  app.lastKeyFlash = key;
+  clearTimeout(app.flashTimer);
+  app.flashTimer = setTimeout(() => {
+    app.lastKeyFlash = '';
+    const pressed = dom.keyboardContainer.querySelectorAll('.kb-key.is-pressed');
+    pressed.forEach((el) => el.classList.remove('is-pressed'));
+  }, 120);
+
+  // Coach anti-malos hábitos
+  const latest = app.vimState.keystrokeLog[app.vimState.keystrokeLog.length - 1];
+  const warning = analyzeKeystroke(app.vimState.keystrokeLog, latest);
+  if (warning) {
+    triggerCoachWarning(warning);
+    playSound(warning.code === 'arrow_key' ? 'blocked' : 'warn', app.progress.settings.soundEnabled);
+  } else {
+    playSound('key', app.progress.settings.soundEnabled);
+  }
+
+  // Comprobar objetivo
+  if (app.currentLevel.goal) {
+    const status = checkGoal(app.currentLevel, app.vimState, {
+      checkpointIndex: app.checkpointIndex,
+    });
+    app.almostDone = status.almostDone;
+    if (status.hitCheckpoint && !status.completed) {
+      playSound('checkpoint', app.progress.settings.soundEnabled);
+    }
+    app.checkpointIndex = status.nextCheckpointIndex;
+
+    if (status.completed) {
+      const result = evaluateAttempt({
+        keystrokes: app.vimState.countKeystrokes,
+        par: app.currentLevel.par,
+        warnings: app.warnings,
+      });
+      if (app.mode === 'drills') {
+        recordDrillResult(app.progress, app.currentLevel.category, result);
+      } else {
+        recordLevelResult(app.progress, app.currentLevel.id, result);
+      }
+      playSound('victory', app.progress.settings.soundEnabled);
+      renderAll();
+      openVictoryModal(result);
+      return;
+    }
+  }
+
+  renderAll();
+}
+
+window.addEventListener('keydown', handleGlobalKeyDown);
+loadLevel(LEVELS[0]);

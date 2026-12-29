@@ -1,0 +1,13 @@
+services:
+  vimdojo:
+    build: .
+    container_name: vimdojo
+    ports:
+      - "127.0.0.1:4173:4173"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "1000:1000"
+    restart: unless-stopped

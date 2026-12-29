@@ -1,0 +1,12 @@
+{
+  "name": "vimdojo",
+  "version": "1.0.0",
+  "description": "Juego web interactivo y 100% local para dominar Vim: gramática en vivo, coach anti-malos hábitos, 38 niveles en 7 cinturones y drills procedurales.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "license": "MIT"
+}
