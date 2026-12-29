@@ -2,6 +2,8 @@
 
 Juego web interactivo, en español, **100% local y sin dependencias** para aprender Vim desarrollando memoria muscular sobre código real, con estética **16-Bit Neo-Dojo / Retro CRT Arcade**.
 
+**Demo online (GitHub Pages):** https://davidpablos.github.io/vimdojo/
+
 ## ¿Qué aporta frente a otros juegos de Vim?
 
 - **Gratis, local, en español y sin cuentas:** sin paywalls ni rastreadores. Todo el progreso vive en `localStorage`.
@@ -31,6 +33,12 @@ podman compose up --build
 ```
 
 El contenedor corre como usuario sin privilegios (`1000:1000`), sistema de archivos de solo lectura (`read_only: true`), sin capabilities (`cap_drop: [ALL]`) y expuesto únicamente en `127.0.0.1:4173`.
+
+## Despliegue en GitHub Pages (CI/CD)
+
+El workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) ejecuta `node --test tests/*.test.mjs` en cada push o pull request a `main` y, solo si todos los tests pasan en `main`, publica una carpeta limpia (`index.html`, `styles/`, `src/` y `.nojekyll`) en **GitHub Pages**.
+
+Para activarlo en el repositorio: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 ## Tests automatizados
 
